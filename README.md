@@ -256,7 +256,7 @@ hash, taken back in one click; the same screen copies the MCP settings, shows wh
 requests), every request is written to a log that cannot be changed unnoticed, and what comes back
 is marked as data: hidden characters are removed, text is cut short and the sentence that gave a finding away is never
 repeated. The plugin carries the scanners with it and works alone; it cannot start a program or write a file (a test
-checks it). See [docs/agents.md](docs/agents.md) and [plugins/agathos](plugins/agathos).
+checks it). See [docs/agents.md](docs/agents.md) and [plugins/agathos](plugins/agathos). For a first run from the command line, the [ten-minute hidden-text tutorial](docs/tutorial-hidden-text.md) makes a file with an invisible instruction and lets `check-file` catch it.
 
 ![Settings > Agent access](docs/agent-access.png)
 
