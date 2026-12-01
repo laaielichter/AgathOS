@@ -1,8 +1,8 @@
 # Catch hidden text in a file before your AI agent reads it
 
 Ten minutes, no app and no key needed. Run the commands below from the root of an AgathOS checkout; the only files you
-create are `demo.md` and `clean.md`, and you can delete both at the end. Every example uses made-up text, a throw-away
-folder and the address `example.invalid`. All shell output on this page was copied from real runs of `main`.
+create are `demo.md` and `clean.md`, and you can delete both with `rm demo.md clean.md` at the end. Every example uses
+made-up text and the address `example.invalid`. All shell output on this page was copied from real runs of `main`.
 
 ## Why it matters
 
@@ -137,19 +137,27 @@ $ echo $?
 ```
 
 The app gives the same check a page of its own: open **Check text** from the left menu (visible in the
-[overview screenshot](screenshot.png)) and paste the two visible lines. It answers `calm` for `clean.md` and `alarm` for
-`demo.md`. The repository has no separate screenshot of that tab, so this page points at the existing overview image
-for where it is and uses the real command output above for what it says. The [answer shapes](agents.md#what-the-answers-look-like)
-are documented in `docs/agents.md`.
+[overview screenshot](screenshot.png)) and paste the **whole contents** of a file. Pasting only the two visible
+lines of `demo.md` leaves the invisible characters behind, so nothing is found. The page does not print the words
+`calm` or `alarm`: for `clean.md` it says **"Nothing hidden or dangerous found."**, and for `demo.md` it shows
+**Found**, **Danger: act now**, the findings and a **Copy clean text** button (those strings live in
+`src/locales/en.more.js`). The repository has no separate screenshot of that tab, so this page points at the
+existing overview image for where it is. The [answer shapes](agents.md#what-the-answers-look-like) are documented in
+`docs/agents.md`.
 
 ## 4. Put it in front of an agent
 
 The [Claude Code plugin](agents.md) (`/plugin marketplace add laaielichter/AgathOS`, then
-`/plugin install agathos@agathos`) and the MCP server for other programs ask AgathOS before an agent reads a file or a
-piece of text. The hook **only asks**. It never allows anything, never starts a program, never writes a file and cannot
-pause, resume, approve, release or change a setting; those decisions stay with you in the AgathOS window. An agent that
-ignores the answer cannot switch the check off. See [the agent guide](agents.md) for the three ways in, the fields of an
-answer and the exit codes.
+`/plugin install agathos@agathos`) and the MCP server for other programs put the check near an agent, but the plugin
+does **not** ask before a file is read. For a `Read` of `demo.md` the hook before a tool says nothing: that hook judges
+the *step* (reading keys, running downloaded code, sending data out) and can only make Claude Code ask you or refuse
+the step. The hidden text is caught by the hook *after* the tool (`plugins/agathos/hooks/posttool.js`), which tells
+Claude Code that the result is an alarm and is data, and blocks nothing. The MCP server answers only when the agent
+calls `agathos_check_file` or `agathos_check_text`, which is why [the agent guide](agents.md) suggests adding that
+instruction. As the README's [Limits (honest list)](../README.md#limits-honest-list) says, the plugin and the MCP
+server advise and cannot force a program to listen. Nothing here allows, starts, writes, pauses or approves anything;
+those decisions stay with you in the AgathOS window. See [the agent guide](agents.md) for the three ways in, the fields
+of an answer and the exit codes.
 
 ## 5. What it cannot see
 
