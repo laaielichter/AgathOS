@@ -183,7 +183,7 @@ module.exports = async function xrayTests({ ok, tmp, eng }) {
   ok(pk.state === 'alarm' && has(pk, 'model.pickleDanger') && !pk.x, T + 'the check for pickle files that was there before still works');
 
   // Pickle imports: a whole package is not trusted. Each pickle is built here (protocol 2: GLOBAL, POP ... STOP).
-  const gl = (...names) => Buffer.from('\x80\x02' + names.map((n) => 'c' + n.replace(/\.(?=[^.]*$)/, '\n') + '\n0').join('') + '.', 'latin1');
+  const gl = (...names) => Buffer.from('\x80\x02' + names.map((n) => 'c' + n.replace(/\.(?=[^.]*$)/, '\n') + '\n0').join('') + 'N.', 'latin1');
   const pk0 = scan('c1.pkl', gl('collections.OrderedDict', 'torch._utils._rebuild_tensor_v2', 'torch.FloatStorage', 'torch._utils._rebuild_parameter', 'torch.nn.modules.linear.Linear', 'torch.float16', 'torch.Size', 'torch.serialization._get_layout', 'torch._utils._rebuild_sparse_tensor',
     'numpy.core.multiarray._reconstruct', 'numpy._core.multiarray._reconstruct', 'numpy.core.multiarray.scalar', 'numpy.dtype', 'numpy.ndarray', 'pandas.core.internals.managers.BlockManager', 'pandas._libs.internals._unpickle_block'));
   ok(pk0.state === 'watch' && keys(pk0).join() === 'model.pickle', T + 'a pickle with only the usual checkpoint names stays a plain watch');
@@ -195,6 +195,9 @@ module.exports = async function xrayTests({ ok, tmp, eng }) {
     const r = scan('u.pkl', gl(g));
     ok(r.state === 'watch' && find(r, 'model.pickleUnknown').params.calls === g, T + `${g} in a pickle is no longer trusted with its package, it is named as unknown`);
   }
+
+  const nUnk = scan('n4.npy', F.npy('|O', gl('numpy.lib.npyio.load')));
+  ok(nUnk.state === 'watch' && find(nUnk, 'model.pickleUnknown').params.calls === 'numpy.lib.npyio.load' && has(nUnk, 'xray.npy.object'), T + 'a NumPy file with objects names a call that is on no list');
 
   // ---------- folders of models ----------
   const link = (snapDir, blobDir, name, content) => {

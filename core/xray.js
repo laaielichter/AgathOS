@@ -516,9 +516,10 @@ function npy(fd, size, head) {
     const M = require('./models');                                                               // the pickle walker lives there
     const data = readAt(fd, start, Math.min(size - start, 64 * 1024 * 1024));
     const g = M.pickleGlobals(data);
-    const { danger } = M.classifyGlobals(g.globals);
+    const { danger, unknown } = M.classifyGlobals(g.globals);
     const found = [{ key: 'xray.npy.object', params: {}, sev: 'watch' }];
     if (danger.length) found.unshift({ key: 'model.pickleDanger', params: { calls: danger.slice(0, 4).join(', ') }, sev: 'alarm' });
+    else if (unknown.length) found.push({ key: 'model.pickleUnknown', params: { calls: unknown.slice(0, 4).join(', ') }, sev: 'watch' });
     if (!g.ok) found.push({ key: 'model.unreadable', params: {}, sev: 'alarm' });
     return done('NumPy (objects)', found, {}, []);
   } catch (_) {
