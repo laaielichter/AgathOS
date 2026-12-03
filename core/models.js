@@ -10,17 +10,39 @@ const path = require('path');
 const { walk } = require('./util');
 const X = require('./xray');            // Model X-ray: looks inside GGUF, safetensors, Keras, ONNX, folders of models ...
 
+// How the two lists are built (a function is looked up in DANGEROUS first, then in SAFE):
+//  - DANGEROUS is a block-list. It names code runners and loaders, so the person sees the name of the call.
+//  - SAFE is an allow-list by exact name. A whole package is never trusted: numpy, torch and pandas contain
+//    functions that run code (numpy.testing.runstring, torch.hub.load) or load another pickle (pandas.read_pickle).
+//    Everything that is on neither list is reported as model.pickleUnknown, with its name.
+// To add a name: save a small model yourself, list its imports (python3 -m pickletools model/data.pkl), and add
+// the exact name to SAFE. If you add a pattern, make it as narrow as the names you saw. For a function that runs
+// or loads code, add it to DANGEROUS (read the source of the package first).
 const DANGEROUS = [
   /^(os|posix|nt|subprocess|pty|commands|popen2|platform)(\.|$)/, /^(socket|ssl|http|httplib|urllib|urllib2|requests|ftplib|smtplib|telnetlib|webbrowser)(\.|$)/,
   /^(runpy|importlib|imp|code|codeop|pydoc|pickle|_pickle|cPickle|marshal|shelve|dill|cloudpickle)(\.|$)/, /^(ctypes|cffi|sys|shutil|tempfile|asyncio|multiprocessing|threading)(\.|$)/,
   /^(types)\.(FunctionType|CodeType|LambdaType)$/, /^(builtins|__builtin__|__builtins__)\.(eval|exec|compile|__import__|open|getattr|setattr|delattr|globals|locals|vars|input|breakpoint|apply|execfile|file)$/,
   /^(operator)\.(attrgetter|methodcaller)$/, /^(functools)\.(partial)$/,
+  // Known code runners and loaders inside the big packages (the names a pickle uses are the module where the function is defined).
+  /^numpy\.(testing|f2py|distutils)(\.|$)/,                                            // numpy.testing...runstring runs exec()
+  /^torch\.(hub|jit|serialization|load|utils\.bottleneck|utils\.cpp_extension)(\.|$)/, // hub.load runs hubconf.py; load and jit load other files
+  /^torch\.storage\._load_from_bytes$/,                                                // calls torch.load(weights_only=False)
+  /^pandas\.(read_pickle|eval)$/, /^pandas\.io\.pickle(\.|$)/, /^pandas\.core\.computation(\.|$)/, // read_pickle unpickles a second file
 ];
 const SAFE = [
-  /^torch(\.|$)/, /^collections\.(OrderedDict|defaultdict|deque|Counter)$/, /^numpy(\.|$)/, /^_codecs\.encode$/, /^builtins\.(set|frozenset|bytearray|slice|range|complex|dict|list|tuple|int|float|bool|str|bytes|object)$/,
+  /^collections\.(OrderedDict|defaultdict|deque|Counter)$/, /^_codecs\.encode$/, /^builtins\.(set|frozenset|bytearray|slice|range|complex|dict|list|tuple|int|float|bool|str|bytes|object)$/,
   /^__builtin__\.(set|frozenset|bytearray|slice|complex)$/, /^copy_reg\._reconstructor$/, /^copyreg\._reconstructor$/, /^sklearn(\.|$)/, /^scipy(\.|$)/,
-  /^pandas(\.|$)/, /^transformers(\.|$)/, /^tokenizers(\.|$)/, /^datetime\.(datetime|date|time|timedelta|timezone)$/, /^decimal\.Decimal$/,
+  /^transformers(\.|$)/, /^tokenizers(\.|$)/, /^datetime\.(datetime|date|time|timedelta|timezone)$/, /^decimal\.Decimal$/,
   /^pathlib\.(Path|PosixPath|WindowsPath|PurePosixPath|PureWindowsPath)$/, /^argparse\.Namespace$/, /^fractions\.Fraction$/, /^joblib\.numpy_pickle(\.|$)/,
+  // torch: what torch.save writes for tensors, parameters, storages, dtypes and ordinary layers
+  /^torch\._utils\._rebuild_(tensor|tensor_v2|parameter|parameter_with_state)$/, /^torch\.\w*Storage$/, /^torch\.(device|Size)$/,
+  /^torch\.(b?float\d+\w*|half|double|u?int\d+|long|short|bool|complex\d+)$/, /^torch\.nn\.parameter\.Parameter$/, /^torch\.nn\.modules\.\w+\.\w+$/,
+  // numpy: arrays, scalars, dtypes and random generator states
+  /^numpy\.(_?core)\.multiarray\.(_reconstruct|scalar)$/, /^numpy\.(_?core)\.numeric\._frombuffer$/, /^numpy\.(dtype|ndarray)$/,
+  /^numpy\.random\._pickle\.__(randomstate|generator|bit_generator)_ctor$/, /^numpy\.random\._(mt19937|pcg64|pcg64dxsm|philox|sfc64)\.(MT19937|PCG64|PCG64DXSM|Philox|SFC64)$/,
+  // pandas: frames, series, indexes, arrays and the blocks inside them
+  /^pandas\.(DataFrame|Series)$/, /^pandas\.arrays\.\w+$/, /^pandas\.core\.(frame\.DataFrame|series\.Series)$/, /^pandas\.core\.(indexes|internals|arrays|dtypes)\.\w+\.\w+$/,
+  /^pandas\._libs\.internals\._unpickle_block$/, /^pandas\._libs\.arrays\.__pyx_unpickle_\w+$/,
 ];
 
 // ---------- Pickle opcode walker ----------
