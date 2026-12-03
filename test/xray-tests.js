@@ -184,7 +184,7 @@ module.exports = async function xrayTests({ ok, tmp, eng }) {
 
   // Pickle imports: a whole package is not trusted. Each pickle is built here (protocol 2: GLOBAL, POP ... STOP).
   const gl = (...names) => Buffer.from('\x80\x02' + names.map((n) => 'c' + n.replace(/\.(?=[^.]*$)/, '\n') + '\n0').join('') + '.', 'latin1');
-  const pk0 = scan('c1.pkl', gl('collections.OrderedDict', 'torch._utils._rebuild_tensor_v2', 'torch.FloatStorage', 'torch._utils._rebuild_parameter', 'torch.nn.modules.linear.Linear', 'torch.float16', 'torch.Size',
+  const pk0 = scan('c1.pkl', gl('collections.OrderedDict', 'torch._utils._rebuild_tensor_v2', 'torch.FloatStorage', 'torch._utils._rebuild_parameter', 'torch.nn.modules.linear.Linear', 'torch.float16', 'torch.Size', 'torch.serialization._get_layout', 'torch._utils._rebuild_sparse_tensor',
     'numpy.core.multiarray._reconstruct', 'numpy._core.multiarray._reconstruct', 'numpy.core.multiarray.scalar', 'numpy.dtype', 'numpy.ndarray', 'pandas.core.internals.managers.BlockManager', 'pandas._libs.internals._unpickle_block'));
   ok(pk0.state === 'watch' && keys(pk0).join() === 'model.pickle', T + 'a pickle with only the usual checkpoint names stays a plain watch');
   for (const [name, mod, fn] of [['d1', 'numpy.testing._private.utils', 'runstring'], ['d2', 'torch.hub', 'load'], ['d3', 'pandas.io.pickle', 'read_pickle'], ['d4', 'torch.serialization', 'load'], ['d5', 'torch.jit._serialization', 'load'], ['d6', 'pandas.core.computation.eval', 'eval']]) {

@@ -25,7 +25,7 @@ const DANGEROUS = [
   /^(operator)\.(attrgetter|methodcaller)$/, /^(functools)\.(partial)$/,
   // Known code runners and loaders inside the big packages (the names a pickle uses are the module where the function is defined).
   /^numpy\.(testing|f2py|distutils)(\.|$)/,                                            // numpy.testing...runstring runs exec()
-  /^torch\.(hub|jit|serialization|load|utils\.bottleneck|utils\.cpp_extension)(\.|$)/, // hub.load runs hubconf.py; load and jit load other files
+  /^torch\.(hub|jit|utils\.bottleneck|utils\.cpp_extension)(\.|$)/, /^torch\.(load|serialization\.(load|_load|_legacy_load))$/, // hub.load runs hubconf.py; load and jit load other files
   /^torch\.storage\._load_from_bytes$/,                                                // calls torch.load(weights_only=False)
   /^pandas\.(read_pickle|eval)$/, /^pandas\.io\.pickle(\.|$)/, /^pandas\.core\.computation(\.|$)/, // read_pickle unpickles a second file
 ];
@@ -35,8 +35,8 @@ const SAFE = [
   /^transformers(\.|$)/, /^tokenizers(\.|$)/, /^datetime\.(datetime|date|time|timedelta|timezone)$/, /^decimal\.Decimal$/,
   /^pathlib\.(Path|PosixPath|WindowsPath|PurePosixPath|PureWindowsPath)$/, /^argparse\.Namespace$/, /^fractions\.Fraction$/, /^joblib\.numpy_pickle(\.|$)/,
   // torch: what torch.save writes for tensors, parameters, storages, dtypes and ordinary layers
-  /^torch\._utils\._rebuild_(tensor|tensor_v2|parameter|parameter_with_state)$/, /^torch\.\w*Storage$/, /^torch\.(device|Size)$/,
-  /^torch\.(b?float\d+\w*|half|double|u?int\d+|long|short|bool|complex\d+)$/, /^torch\.nn\.parameter\.Parameter$/, /^torch\.nn\.modules\.\w+\.\w+$/,
+  /^torch\._utils\._rebuild_(tensor|tensor_v2|parameter|parameter_with_state|sparse_tensor)$/, /^torch\.\w*Storage$/, /^torch\.(device|Size)$/,
+  /^torch\.(b?float\d+\w*|half|double|u?int\d+|long|short|bool|complex\d+)$/, /^torch\.nn\.parameter\.Parameter$/, /^torch\.serialization\._get_layout$/, /^torch\.nn\.modules\.\w+\.\w+$/,
   // numpy: arrays, scalars, dtypes and random generator states
   /^numpy\.(_?core)\.multiarray\.(_reconstruct|scalar)$/, /^numpy\.(_?core)\.numeric\._frombuffer$/, /^numpy\.(dtype|ndarray)$/,
   /^numpy\.random\._pickle\.__(randomstate|generator|bit_generator)_ctor$/, /^numpy\.random\._(mt19937|pcg64|pcg64dxsm|philox|sfc64)\.(MT19937|PCG64|PCG64DXSM|Philox|SFC64)$/,
