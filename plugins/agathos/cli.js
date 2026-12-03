@@ -54,7 +54,10 @@ function human(r) {
   // A cut answer must never look like a complete one in plain output either;
   // `advice` below says how much was actually checked.
   if (r.truncated) lines.push('truncated: yes');
-  for (const f of r.findings || []) lines.push(`  ${f.severity === 'alarm' ? '!' : '-'} ${f.what}`);
+  for (const f of r.findings || []) {
+    const at = Array.isArray(f.lines) && f.lines.length ? ` (line ${f.lines.join(', ')})` : '';
+    lines.push(`  ${f.severity === 'alarm' ? '!' : '-'} ${f.what}${at}`);
+  }
   if (r.advice) lines.push(r.advice);
   if (r.checked && r.checked.length) lines.push(`checked: ${r.checked.join(', ')}`);
   if (r.note) lines.push(r.note);
