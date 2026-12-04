@@ -182,6 +182,23 @@ module.exports = async function xrayTests({ ok, tmp, eng }) {
   const pk = scan('p1.pkl', evilPickle);
   ok(pk.state === 'alarm' && has(pk, 'model.pickleDanger') && !pk.x, T + 'the check for pickle files that was there before still works');
 
+  // Pickle imports: a whole package is not trusted. Each pickle is built here (protocol 2: GLOBAL, POP ... STOP).
+  const gl = (...names) => Buffer.from('\x80\x02' + names.map((n) => 'c' + n.replace(/\.(?=[^.]*$)/, '\n') + '\n0').join('') + 'N.', 'latin1');
+  const pk0 = scan('c1.pkl', gl('collections.OrderedDict', 'torch._utils._rebuild_tensor_v2', 'torch.FloatStorage', 'torch._utils._rebuild_parameter', 'torch.nn.modules.linear.Linear', 'torch.float16', 'torch.Size', 'torch.serialization._get_layout', 'torch._utils._rebuild_sparse_tensor', 'torch.jit._pickle.restore_type_tag', 'torch.jit._pickle.build_intlist',
+    'numpy.core.multiarray._reconstruct', 'numpy._core.multiarray._reconstruct', 'numpy.core.multiarray.scalar', 'numpy.dtype', 'numpy.ndarray', 'pandas.core.internals.managers.BlockManager', 'pandas._libs.internals._unpickle_block'));
+  ok(pk0.state === 'watch' && keys(pk0).join() === 'model.pickle', T + 'a pickle with only the usual checkpoint names stays a plain watch');
+  for (const [name, mod, fn] of [['d1', 'numpy.testing._private.utils', 'runstring'], ['d2', 'torch.hub', 'load'], ['d3', 'pandas.io.pickle', 'read_pickle'], ['d4', 'torch.serialization', 'load'], ['d5', 'torch.jit._serialization', 'load'], ['d6', 'pandas.core.computation.eval', 'eval']]) {
+    const r = scan(name + '.pkl', gl(`${mod}.${fn}`));
+    ok(r.state === 'alarm' && find(r, 'model.pickleDanger').params.calls === `${mod}.${fn}`, T + `${mod}.${fn} in a pickle is an alarm`);
+  }
+  for (const g of ['numpy.lib.npyio.load', 'torch.optim.sgd.SGD.step', 'torch.nn.functional.relu', 'pandas.io.parsers.read_csv', 'numpy.random.mtrand.seed']) {
+    const r = scan('u.pkl', gl(g));
+    ok(r.state === 'watch' && find(r, 'model.pickleUnknown').params.calls === g, T + `${g} in a pickle is no longer trusted with its package, it is named as unknown`);
+  }
+
+  const nUnk = scan('n4.npy', F.npy('|O', gl('numpy.lib.npyio.load')));
+  ok(nUnk.state === 'watch' && find(nUnk, 'model.pickleUnknown').params.calls === 'numpy.lib.npyio.load' && has(nUnk, 'xray.npy.object'), T + 'a NumPy file with objects names a call that is on no list');
+
   // ---------- folders of models ----------
   const link = (snapDir, blobDir, name, content) => {
     fs.mkdirSync(blobDir, { recursive: true }); fs.mkdirSync(snapDir, { recursive: true });
