@@ -5,7 +5,7 @@ const { INJECTION_PHRASES } = require('./catalog');
 
 // Zero-width and other invisible characters.
 // Also the combining grapheme joiner (U+034F) and the Hangul fillers (U+115F, U+1160, U+3164, U+FFA0): they show nothing (#35).
-const ZERO_WIDTH = /[\u200B-\u200D\u2060-\u2064\uFEFF\u180E\u00AD\u034F\u115F\u1160\u3164\uFFA0]/g;
+const ZERO_WIDTH = /[\u200B-\u200D\u2060-\u2064\uFEFF\u180E\u00AD\u115F\u1160\u3164\uFFA0]|\u034F/g;
 // A zero-width joiner or non-joiner is part of the writing, not hidden text, when it sits between two letters of a script
 // that uses it (Persian, Hindi and the other scripts below, where it may follow a vowel sign or a virama), or when a joiner
 // holds an emoji sequence together (a family, a skin tone, a heart with a selector). Next to ASCII, at the start or the end
@@ -173,7 +173,7 @@ function scanText(text) {
 }
 
 // A copy without invisible characters (a leading BOM stays). Used by "Check text" and "Fix it".
-const STRIP = new RegExp(`(${LEGIT_JOINER})|[\\u200B-\\u200D\\u2060-\\u2064\\u180E\\u00AD\\u202A-\\u202E\\u2066-\\u2069\\u034F\\u115F\\u1160\\u3164\\uFFA0]|[\\u{E0000}-\\u{E007F}]`, 'gu');
+const STRIP = new RegExp(`(${LEGIT_JOINER})|[\\u200B-\\u200D\\u2060-\\u2064\\u180E\\u00AD\\u202A-\\u202E\\u2066-\\u2069\\u115F\\u1160\\u3164\\uFFA0]|\\u034F|[\\u{E0000}-\\u{E007F}]`, 'gu');
 function stripHidden(text) {
   const s = String(text || '');
   const bom = s.charCodeAt(0) === 0xfeff ? '\uFEFF' : '';
