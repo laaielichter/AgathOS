@@ -13,8 +13,8 @@ const ZERO_WIDTH = /[\u200B-\u200D\u2060-\u2064\uFEFF\u180E\u00AD\u115F\u1160\u3
 const JOINER_SCRIPTS = ['Arabic', 'Syriac', 'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Thai', 'Khmer', 'Myanmar']
   .map((s) => `\\p{Script=${s}}`).join('');
 const SCRIPT_LETTER = `(?=[${JOINER_SCRIPTS}])\\p{L}`;
-const LEGIT_JOINER = `(?<=${SCRIPT_LETTER}\\p{M}*)[\\u200C\\u200D](?=${SCRIPT_LETTER})`
-  + `|(?<=\\p{Extended_Pictographic}[\\uFE0F\\p{Emoji_Modifier}]*)\\u200D(?=\\p{Extended_Pictographic})`;
+const LEGIT_JOINER = `[\\u200C\\u200D](?<=${SCRIPT_LETTER}\\p{M}{0,4}[\\u200C\\u200D])(?=${SCRIPT_LETTER})`
+  + `|\\u200D(?<=\\p{Extended_Pictographic}[\\uFE0F\\p{Emoji_Modifier}]{0,2}\\u200D)(?=\\p{Extended_Pictographic})`;
 const LEGIT_JOINERS = new RegExp(LEGIT_JOINER, 'gu');
 // The left-to-right and right-to-left marks and the Arabic letter mark are normal in Arabic and Hebrew text, where they
 // order punctuation and numbers. In text without a right-to-left letter they do nothing and can only hide something.

@@ -86,6 +86,16 @@ ok(T.scanText('\ufeff# Title\nplain text').sev === 'calm', 'a BOM at the start i
   }
   ok(T.checkText('x\u{E0041}y\u202ez').clean === 'xyz', 'Tag characters and bidi overrides are still removed');
 }
+  // A long run of combining marks must not make the joiner lookbehind quadratic (#35 review).
+  {
+    const long = 'ا' + '\u064B'.repeat(50000);
+    const t0 = Date.now();
+    T.checkText(long);
+    T.scanText(long);
+    const ms = Date.now() - t0;
+    ok(ms < 1000, 'a letter followed by 50,000 marks is scanned in well under a second', ms + ' ms');
+  }
+
 // Variation selectors show nothing: a run carries hidden data, one after an
 // emoji is normal. Escapes rather than literal characters so our own file
 // stays free of invisible characters (#14).
@@ -2210,6 +2220,19 @@ const themeTests = () => {
   for (const r of res) await remedy.undo(eng, r.rid);
   ok(/postmark/.test(fs.readFileSync(mailFile, 'utf8')), 'undo puts the MCP server back');
   ok(/[\u200b\u200c]/.test(fs.readFileSync(hidStep.target.path, 'utf8')), 'undo restores the original file');
+
+  // A file that hides text only with newly detected characters must be cleanable.
+  {
+    const dir = fs.mkdtempSync(path.join(tmp, 'clean-cgj-'));
+    const store = path.join(dir, 'store');
+    fs.mkdirSync(store);
+    const f = path.join(dir, 'NOTES.md');
+    const body = 'Rules.' + '\u034F'.repeat(21);
+    fs.writeFileSync(f, body);
+    ok(T.scanText(body).reasons.some((r) => r.key === 'file.hidden'), 'a file of CGJs is a hidden-text finding');
+    const cleaned = remedy.cleanFile(store, f);
+    ok(cleaned.ok && fs.readFileSync(f, 'utf8') === 'Rules.', 'cleanFile uses stripHidden, so newly detected characters are removed');
+  }
   ok(remedy.policy({ level: 'custom', custom: { agent: 'kill', mcp: 'nonsense' } }).agent === 'kill' && remedy.policy({ level: 'custom', custom: { mcp: 'nonsense' } }).mcp === 'disable', 'custom levels are validated');
   const cut = remedy.cutTomlServer('a=1\n[mcp_servers.bad]\ncommand="x"\n[mcp_servers.bad.env]\nK="v"\n[mcp_servers.good]\ncommand="y"\n', 'bad');
   ok(cut && !/bad/.test(cut.text) && /good/.test(cut.text) && /bad\.env/.test(cut.removed), 'TOML server and its sub tables are cut out');
