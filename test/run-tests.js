@@ -57,6 +57,35 @@ ok(r1.reasons.some((r) => r.key === 'file.injectionPhrase'), 'decoded tag text i
 }
 ok(T.scanText('a' + '\u200b\u200c'.repeat(6) + 'b').sev === 'alarm', 'zero-width run is an alarm');
 ok(T.scanText('\ufeff# Title\nplain text').sev === 'calm', 'a BOM at the start is normal');
+// Joiners that belong to the writing are not hidden text; invisible look-alikes that were missing are noticed (#35).
+{
+  const fa = 'می\u200cخواهم کتاب\u200cها را بخوانم. '.repeat(12);
+  const cases = [
+    ['persian paragraph with 24 ZWNJ', fa],
+    ['persian with one ZWNJ', 'می\u200cخواهم این را بخوانم'],
+    ['hindi with ZWJ and ZWNJ', 'क्\u200dष और क्\u200cष'],
+    ['family emoji', 'Team \u{1F468}\u200d\u{1F469}\u200d\u{1F467} rocks'],
+    ['emoji with skin tone and selector', '\u{1F469}\u{1F3FD}\u200d\u2764\uFE0F\u200d\u{1F468}'],
+    ['LRM and RLM in hebrew text', 'שלום\u200f world\u200e שלום'],
+    ['ALM in arabic text', 'مرحبا\u061c بالعالم'],
+  ];
+  for (const [name, text] of cases) {
+    const r = T.checkText(text);
+    ok(r.sev === 'calm' && r.removed === 0 && r.clean === text, 'legitimate joiners and marks stay calm: ' + name, JSON.stringify({ sev: r.sev, removed: r.removed }));
+  }
+  ok(T.checkText('a\u200bb').sev === 'watch', 'a zero-width space between ASCII letters is still noticed');
+  ok(T.checkText('a\u200db').removed === 1, 'a joiner next to ASCII letters is still removed');
+  ok(T.checkText('a\u200cمی').removed === 1, 'a joiner between ASCII and Persian is still removed');
+  ok(T.scanText('a' + '\u200d'.repeat(8) + 'b').sev === 'alarm', 'a run of joiners is still an alarm');
+  ok(T.checkText('می\u200c ').removed === 1, 'a joiner at the end of a word is still removed');
+  ok(T.checkText('\u200cمی').removed === 1, 'a joiner at the start of a word is still removed');
+  ok(T.checkText('می\u200c\u200cمی').removed === 2, 'two joiners in a row are still removed');
+  for (const [name, text] of [['CGJ', 'abc\u034fdef'], ['Hangul filler', 'abc\u3164def\u115f'], ['halfwidth Hangul filler', 'abc\uffa0def'], ['Hangul Jungseong filler', 'abc\u1160def'], ['LRM and RLM in English text', 'abc\u200edef\u200fghi'], ['ALM in English text', 'abc\u061cdef']]) {
+    const r = T.checkText(text);
+    ok(r.sev !== 'calm' && r.removed > 0 && !/[\u034f\u3164\u115f\u1160\uffa0\u200e\u200f\u061c]/.test(r.clean), 'invisible character is noticed and removed: ' + name, JSON.stringify({ sev: r.sev, removed: r.removed }));
+  }
+  ok(T.checkText('x\u{E0041}y\u202ez').clean === 'xyz', 'Tag characters and bidi overrides are still removed');
+}
 // Variation selectors show nothing: a run carries hidden data, one after an
 // emoji is normal. Escapes rather than literal characters so our own file
 // stays free of invisible characters (#14).
