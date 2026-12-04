@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.14.0
+
 - **The model scanner no longer trusts numpy, torch and pandas as whole packages:** only the names real checkpoints use are passed (tensor and parameter rebuilders, storages, dtypes, `torch.nn.modules` layers, numpy arrays and scalars, pandas frames and series). Known code runners and loaders inside those packages, such as `numpy.testing...runstring`, `torch.hub.load`, `torch.load` and `pandas.read_pickle`, are now an alarm with their name, and any other name is listed as unknown, also in NumPy object files. Ordinary checkpoints stay a plain watch. Thanks to @Beehtrix! (#36, #95)
 - **A ten-minute tutorial: catch hidden text in a file before your agent reads it** (`docs/tutorial-hidden-text.md`): make a file that hides an instruction in invisible Tag characters, see that `cat` hides it, then let `check-file` and `check-text` report it, with the exit codes, the `--json` answer, the app's **Check text** page, what the plugin's hooks and the MCP server do and do not do, and what the check cannot see. Linked from the README and `docs/agents.md`; a test builds the demo file the same way and keeps the page and the scanners in step. Thanks to @17302513901yh-lang! (#37, #92)
 - **docs/agents.md shows what the answers look like:** real `check-text`, `check-file` and `check-action` answers for a calm text, a made-up key, an alarm and an allowed, asked and refused step, in plain text and `--json`, with a table of every field and the exit codes. Thanks to @17302513901yh-lang! (#62, #90)
