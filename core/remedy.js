@@ -16,6 +16,7 @@
 const fs = require('fs');
 const path = require('path');
 const U = require('./util');
+const T = require('./textscan');
 
 // What each kind of finding can do, from gentle to hard. 'off' = leave it, show only.
 const CATS = {
@@ -402,12 +403,10 @@ function cutTomlServer(text, name) {
 }
 
 // ---------- files ----------
-const STRIP = /[\u200B-\u200D\u2060-\u2064\u180E\u00AD\u202A-\u202E\u2066-\u2069]|[\u{E0000}-\u{E007F}]/gu;
 function cleanFile(storeDir, file) {
   if (!file || !path.isAbsolute(file)) return { ok: false, error: 'path' };
   const text = fs.readFileSync(file, 'utf8');
-  const bom = text.charCodeAt(0) === 0xfeff ? '\uFEFF' : '';
-  const cleaned = bom + text.slice(bom.length).replace(STRIP, '').replace(/\uFEFF/g, '');
+  const cleaned = T.stripHidden(text);
   if (cleaned === text) return { ok: false, error: 'nothing to clean' };
   const backup = backupCopy(storeDir, file);
   fs.writeFileSync(file, cleaned);
