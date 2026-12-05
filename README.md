@@ -458,7 +458,7 @@ Found a weakness in AgathOS itself? Please report it privately, see [SECURITY.md
 
 If AgathOS is useful to you, a ⭐ on [GitHub](https://github.com/laaielichter/AgathOS) helps other people find it.
 
-Thanks to everyone who has contributed: [@17302513901yh-lang](https://github.com/17302513901yh-lang) and [@tnalbant](https://github.com/tnalbant).
+Thanks to everyone who has contributed: [@17302513901yh-lang](https://github.com/17302513901yh-lang), [@tnalbant](https://github.com/tnalbant) and [@Beehtrix](https://github.com/Beehtrix).
 
 AgathOS is free and open source. If it saves you or your agent time, a gift is welcome but never expected. SOL and
 any token on Solana (such as USDC) can be sent to:
