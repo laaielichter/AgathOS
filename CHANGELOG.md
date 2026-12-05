@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.14.1
+
+- **`ask` says which line a finding is on.** Thanks to @17302513901yh-lang! (#25, #94)
 
 ## 0.14.0
 
