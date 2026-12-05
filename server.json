@@ -8,13 +8,13 @@
     "url": "https://github.com/laaielichter/AgathOS",
     "source": "github"
   },
-  "version": "0.13.1",
+  "version": "0.14.0",
   "packages": [
     {
       "registryType": "npm",
       "registryBaseUrl": "https://registry.npmjs.org",
       "identifier": "agathos-os",
-      "version": "0.13.1",
+      "version": "0.14.0",
       "runtimeHint": "npx",
       "transport": {
         "type": "stdio"

@@ -4,7 +4,22 @@
 const { INJECTION_PHRASES } = require('./catalog');
 
 // Zero-width and other invisible characters.
-const ZERO_WIDTH = /[\u200B-\u200D\u2060-\u2064\uFEFF\u180E\u00AD]/g;
+// Also the combining grapheme joiner (U+034F) and the Hangul fillers (U+115F, U+1160, U+3164, U+FFA0): they show nothing (#35).
+const ZERO_WIDTH = /[\u200B-\u200D\u2060-\u2064\uFEFF\u180E\u00AD\u115F\u1160\u3164\uFFA0]|\u034F/g;
+// A zero-width joiner or non-joiner is part of the writing, not hidden text, when it sits between two letters of a script
+// that uses it (Persian, Hindi and the other scripts below, where it may follow a vowel sign or a virama), or when a joiner
+// holds an emoji sequence together (a family, a skin tone, a heart with a selector). Next to ASCII, at the start or the end
+// of a word, and in a row, a joiner is still counted. The `(?=[script])\p{L}` form means "a letter of that script".
+const JOINER_SCRIPTS = ['Arabic', 'Syriac', 'Devanagari', 'Bengali', 'Gurmukhi', 'Gujarati', 'Oriya', 'Tamil', 'Telugu', 'Kannada', 'Malayalam', 'Sinhala', 'Thai', 'Khmer', 'Myanmar']
+  .map((s) => `\\p{Script=${s}}`).join('');
+const SCRIPT_LETTER = `(?=[${JOINER_SCRIPTS}])\\p{L}`;
+const LEGIT_JOINER = `[\\u200C\\u200D](?<=${SCRIPT_LETTER}\\p{M}{0,4}[\\u200C\\u200D])(?=${SCRIPT_LETTER})`
+  + `|\\u200D(?<=\\p{Extended_Pictographic}[\\uFE0F\\p{Emoji_Modifier}]{0,2}\\u200D)(?=\\p{Extended_Pictographic})`;
+const LEGIT_JOINERS = new RegExp(LEGIT_JOINER, 'gu');
+// The left-to-right and right-to-left marks and the Arabic letter mark are normal in Arabic and Hebrew text, where they
+// order punctuation and numbers. In text without a right-to-left letter they do nothing and can only hide something.
+const DIRECTION_MARKS = /[\u200E\u200F\u061C]/g;
+const RTL_LETTER = /(?=[\p{Script=Arabic}\p{Script=Hebrew}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}])\p{L}/u;
 // Bidirectional overrides and isolates (can show text in a different order than it is read).
 const BIDI = /[\u202A-\u202E\u2066-\u2069]/g;
 // Unicode "Tags" block U+E0000–U+E007F: invisible copies of ASCII. Models read them, people do not.
@@ -16,6 +31,8 @@ const VARIATION_RUN = /(?:[\uFE00-\uFE0F]|[\u{E0100}-\u{E01EF}]){4,}/gu;
 function hiddenUnicode(text) {
   if (!text) return null;
   const zw = text.match(ZERO_WIDTH) || [];
+  const legit = (text.match(LEGIT_JOINERS) || []).length;
+  const marks = RTL_LETTER.test(text) ? 0 : (text.match(DIRECTION_MARKS) || []).length;
   const bidi = text.match(BIDI) || [];
   const tags = text.match(TAGS) || [];
   // Only a *run* counts: a single selector after an emoji must stay calm, and
@@ -23,7 +40,7 @@ function hiddenUnicode(text) {
   const variationRuns = text.match(VARIATION_RUN) || [];
   const variation = variationRuns.reduce((n, run) => n + [...run].length, 0);
   // A single BOM at the very start is normal.
-  let zwCount = zw.length;
+  let zwCount = zw.length - legit + marks;
   if (text.charCodeAt(0) === 0xfeff) zwCount -= 1;
   // Decode tag characters back to the ASCII text they hide.
   let decoded = '';
@@ -46,7 +63,7 @@ function visibleText(text) {
   return text.replace(TAGS, (ch) => {
     const cp = ch.codePointAt(0) - 0xe0000;
     return cp >= 0x20 && cp < 0x7f ? String.fromCharCode(cp) : '';
-  }).replace(ZERO_WIDTH, '');
+  }).replace(ZERO_WIDTH, '').replace(DIRECTION_MARKS, '');
 }
 
 function injectionPhrases(text) {
@@ -235,12 +252,14 @@ function scanText(text) {
 }
 
 // A copy without invisible characters (a leading BOM stays). Used by "Check text" and "Fix it".
-const STRIP = /[\u200B-\u200D\u2060-\u2064\u180E\u00AD\u202A-\u202E\u2066-\u2069]|[\u{E0000}-\u{E007F}]/gu;
+const STRIP = new RegExp(`(${LEGIT_JOINER})|[\\u200B-\\u200D\\u2060-\\u2064\\u180E\\u00AD\\u202A-\\u202E\\u2066-\\u2069\\u115F\\u1160\\u3164\\uFFA0]|\\u034F|[\\u{E0000}-\\u{E007F}]`, 'gu');
 function stripHidden(text) {
   const s = String(text || '');
   const bom = s.charCodeAt(0) === 0xfeff ? '\uFEFF' : '';
   // Drop a run of variation selectors, but keep the single one after an emoji.
-  return bom + s.slice(bom.length).replace(VARIATION_RUN, '').replace(STRIP, '').replace(/\uFEFF/g, '');
+  const body = RTL_LETTER.test(s) ? s.slice(bom.length) : s.slice(bom.length).replace(DIRECTION_MARKS, '');
+  // The joiners that belong to the writing (the first group) stay; everything else that is invisible goes.
+  return bom + body.replace(VARIATION_RUN, '').replace(STRIP, (m, keep) => (keep ? m : '')).replace(/\uFEFF/g, '');
 }
 
 // Everything the "Check text" page shows, for text you paste in.

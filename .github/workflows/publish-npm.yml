@@ -1,0 +1,57 @@
+# Publishes the CLI and MCP server to npm when main holds a package.json version that npm does not
+# have yet. The desktop installer is not part of the npm package; it ships through GitHub Releases.
+# Uses npm trusted publishing (no token). One-time setup on npmjs.com: package agathos-os > Settings >
+# Trusted Publisher > GitHub Actions, user laaielichter, repository AgathOS (exactly this spelling),
+# workflow publish-npm.yml. Until that is set up the publish step says so in a warning and the run
+# stays green. The very first version has to be published by hand, because npm sets up a trusted
+# publisher only for a package that exists.
+name: Publish to npm
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  publish:
+    name: npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # npm trusted publishing and provenance
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - name: Is this version on npm already
+        id: gate
+        run: |
+          version="$(jq -r '.version' package.json)"
+          if npm view "agathos-os@$version" version >/dev/null 2>&1; then
+            echo "agathos-os@$version is already on npm"
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "publish=true" >> "$GITHUB_OUTPUT"
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - name: Test
+        if: steps.gate.outputs.publish == 'true'
+        run: npm test
+      - name: Publish to npm
+        id: npm
+        if: steps.gate.outputs.publish == 'true'
+        run: |
+          npm install -g npm@11
+          if npm publish --provenance --access public 2> publish.log; then
+            echo "published=true" >> "$GITHUB_OUTPUT"
+          elif grep -qE 'E401|E403|ENEEDAUTH|E404|OIDC|trusted publish' publish.log; then
+            cat publish.log
+            echo "::warning::npm refused the publish: trusted publishing is not set up for this workflow yet, or the package has never been published (the first version goes out by hand). On npmjs.com open the package agathos-os, Settings, Trusted Publisher, GitHub Actions: user laaielichter, repository AgathOS (exactly this spelling), workflow publish-npm.yml. Then run this workflow again from the Actions tab."
+          else
+            cat publish.log
+            exit 1
+          fi
