@@ -142,6 +142,11 @@ function scanText(whole, file) {
     try { if (BD.extract(s, { kind: 'instruction' }).some((h) => h.orders)) put('board.orders', 'alarm'); } catch (_) { /* the other checks stand */ }
   }
   const verdict = worst(found);
+  // #25: where each finding is, as line numbers (never the text itself). Only
+  // the checks on this text can say that: an order to copy an AI or an install
+  // script comes from another file, and has no line in the text that was read.
+  const where = T.lines(s);
+  for (const f of found) { const at = where[f.id]; if (at && at.length) f.lines = at; }
   return {
     verdict, findings: found, checked, length: whole.length, advice: ADVICE[verdict],
     ...(file ? { file: Z.text(file, 80) } : {}),

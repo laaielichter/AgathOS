@@ -56,14 +56,20 @@ function hiddenUnicode(text) {
   return { zeroWidth: Math.max(0, zwCount), bidi: bidi.length, tags: tags.length, decoded: decoded.trim().slice(0, 160), zwRun, variation, vsRun: variation > 0 };
 }
 
-function injectionPhrases(text) {
-  if (!text) return [];
-  const hits = [];
-  // Look at the text as the model sees it: with hidden tag text decoded in place.
-  const visible = text.replace(TAGS, (ch) => {
+// The text as the model sees it: with hidden tag text decoded in place. Neither
+// step adds or removes a line break (a decoded Tag character is 0x20-0x7E and
+// ZERO_WIDTH has no `\n`), so a line counted here is the line in the original.
+function visibleText(text) {
+  return text.replace(TAGS, (ch) => {
     const cp = ch.codePointAt(0) - 0xe0000;
     return cp >= 0x20 && cp < 0x7f ? String.fromCharCode(cp) : '';
   }).replace(ZERO_WIDTH, '').replace(DIRECTION_MARKS, '');
+}
+
+function injectionPhrases(text) {
+  if (!text) return [];
+  const hits = [];
+  const visible = visibleText(text);
   for (const re of INJECTION_PHRASES) {
     const m = visible.match(re);
     if (m) hits.push(snippet(visible, m.index, m[0].length));
@@ -119,6 +125,9 @@ const SECRET_PATTERNS = [
 const NAMED_KEY = /["']?\b(XAI|GROK|MISTRAL|CODESTRAL|TOGETHER|COHERE|CO|DEEPSEEK|MOONSHOT|KIMI|ZHIPU|ZAI|DASHSCOPE|QWEN|AZURE_OPENAI|FIREWORKS|CEREBRAS|PERPLEXITY|OPENROUTER|GROQ|REPLICATE|HF|HUGGINGFACE|HUGGING_FACE_HUB|NVIDIA|SAMBANOVA|NOVITA|AI21|VOYAGE|JINA|ELEVENLABS|ANTHROPIC|OPENAI|GEMINI|GOOGLE)_(?:API_)?(?:KEY|TOKEN)["']?\s*[=:]\s*["']?([A-Za-z0-9_\-.]{20,})/g;
 const NAMED_LABEL = { XAI: 'xAI (Grok)', GROK: 'xAI (Grok)', CO: 'Cohere', CODESTRAL: 'Mistral', ZAI: 'Zhipu / Z.ai', HF: 'Hugging Face', HUGGINGFACE: 'Hugging Face', HUGGING_FACE_HUB: 'Hugging Face', AZURE_OPENAI: 'Azure OpenAI' };
 
+// A value that only says "put your key here" is not a key.
+const isPlaceholder = (v) => /^(your|xxx|change|placeholder|example|<)/i.test(v) || /^\$\{?/.test(v);
+
 function findSecrets(text) {
   if (!text) return [];
   const found = [];
@@ -128,7 +137,7 @@ function findSecrets(text) {
   }
   for (const m of text.matchAll(NAMED_KEY)) {
     const v = m[2];
-    if (/^(your|xxx|change|placeholder|example|<)/i.test(v) || /^\$\{?/.test(v)) continue;
+    if (isPlaceholder(v)) continue;
     const name = m[1].toUpperCase();
     found.push({ kind: NAMED_LABEL[name] || name.charAt(0) + name.slice(1).toLowerCase(), masked: mask(v) });
   }
@@ -139,6 +148,76 @@ const mask = (v) => (v.length <= 12 ? '••••' : v.slice(0, 6) + '…' + v
 function dedupe(list) {
   const seen = new Set();
   return list.filter((x) => (seen.has(x.masked) ? false : seen.add(x.masked)));
+}
+
+// ---------- Where a finding is (#25) ----------
+// A line number shows the place without repeating the text, which keeps the
+// promise in ask.js: the sentence that gave a finding away is never repeated.
+// Only the first few lines of each kind are kept: enough to find the place in a
+// 600-line file, without turning a run of invisible characters into a long list.
+const MAX_LINES = 5;
+
+function matchIndexes(text, re, skip) {
+  const out = [];
+  for (const m of text.matchAll(re)) {
+    if (skip && skip(m.index)) continue;
+    out.push(m.index);
+  }
+  return out;
+}
+
+// The 1-based line a character index is on. Counting `\n` before it is what
+// "the line of this character" means, for text with \n, \r\n and bare \r alike.
+function lineOf(text, index) {
+  let n = 1;
+  for (let i = 0; i < index && i < text.length; i++) if (text.charCodeAt(i) === 10) n++;
+  return n;
+}
+
+function toLines(text, indexes) {
+  const out = [];
+  for (const i of [...indexes].sort((a, b) => a - b)) {
+    const n = lineOf(text, i);
+    if (out[out.length - 1] !== n) out.push(n);
+    if (out.length >= MAX_LINES) break;
+  }
+  return out;
+}
+
+// Line numbers for each kind of finding in a text, keyed like the reason objects
+// of scanText(). A key that was not found is left out. `scanText()` itself keeps
+// its shape: the app stores those reasons and shows them with translated texts,
+// so the positions are asked for separately, by the answers to AI programs.
+function lines(text) {
+  const s = String(text == null ? '' : text);
+  if (!s) return {};
+  const at = {};
+  at['file.hiddenTags'] = matchIndexes(s, TAGS);
+  // A BOM at the very start is normal, exactly as in hiddenUnicode().
+  at['file.hidden'] = matchIndexes(s, ZERO_WIDTH, (i) => i === 0 && s.charCodeAt(0) === 0xfeff)
+    .concat(matchIndexes(s, VARIATION_RUN));
+  at['file.bidi'] = matchIndexes(s, BIDI);
+  // The same first three phrases injectionPhrases() reports, looked for in the
+  // same copy, so a phrase hidden as Tag text is reported on its own line.
+  const visible = visibleText(s);
+  const phrases = [];
+  for (const re of INJECTION_PHRASES) {
+    const m = visible.match(re);
+    if (m) phrases.push(m.index);
+    if (phrases.length >= 3) break;
+  }
+  at['file.injectionPhrase'] = phrases;
+  const secrets = [];
+  for (const p of SECRET_PATTERNS) secrets.push(...matchIndexes(s, p.re));
+  for (const m of s.matchAll(NAMED_KEY)) if (!isPlaceholder(m[2])) secrets.push(m.index);
+  at['file.secret'] = secrets;
+
+  const out = {};
+  for (const key of Object.keys(at)) {
+    const list = toLines(s, at[key]);
+    if (list.length) out[key] = list;
+  }
+  return out;
 }
 
 // One call that returns all findings for a text file, as reason objects for the UI.
@@ -192,4 +271,4 @@ function checkText(text) {
   return { sev: r.sev, reasons: r.reasons, secrets: r.secrets, decoded: h && h.decoded ? h.decoded : '', length: [...s].length, removed: [...s].length - [...clean].length, clean };
 }
 
-module.exports = { hiddenUnicode, injectionPhrases, findSecrets, scanText, stripHidden, checkText };
+module.exports = { hiddenUnicode, injectionPhrases, findSecrets, scanText, stripHidden, checkText, lines };
