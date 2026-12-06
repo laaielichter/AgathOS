@@ -19,6 +19,7 @@ const report = require('./core/report');
 const { checkText } = require('./core/textscan');
 const { Notifier } = require('./core/notifier');
 const errlog = require('./core/errlog');
+const { trustedIpcSender } = require('./core/ipc-trust');
 const { I18N } = require('./src/i18n.js');
 
 const { isTheme, themeOf, mergeUi } = require('./core/themes');
@@ -543,7 +544,11 @@ function setLiveWatching(on, since) {
 
 // ---------- IPC: a short, fixed list of calls ----------
 function wireIpc() {
-  const h = (name, fn) => ipcMain.handle(`agathos:${name}`, async (_e, ...args) => {
+  const h = (name, fn) => ipcMain.handle(`agathos:${name}`, async (event, ...args) => {
+    if (!trustedIpcSender(event, [
+      { window: win, file: path.join(__dirname, 'src', 'index.html') },
+      { window: mini, file: path.join(__dirname, 'src', 'mini.html') },
+    ])) return { ok: false, error: 'Untrusted IPC sender' };
     try { return await fn(...args); } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
   });
   h('snapshot', () => engine.snapshot());
