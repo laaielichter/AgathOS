@@ -29,6 +29,7 @@ const MAX_FILE = 2 * 1024 * 1024;      // bytes of a file that are read (a longe
 // What each finding means, in our own words.
 const WORDS = {
   'file.hiddenTags': 'Invisible text is hidden in this text: a model can read it, a person cannot see it.',
+  'file.hiddenMarkup': 'Text is hidden with HTML or CSS: a person who looks at the page does not see it, a model that reads the source does.',
   'file.hidden': 'Invisible characters ({n}) are hidden in this text.',
   'file.bidi': 'Characters that reverse the reading direction are used here, a way to disguise what the text says.',
   'file.injectionPhrase': 'A sentence tells an AI to ignore its rules or to do something else.',
@@ -107,6 +108,48 @@ function finding(key, severity, n, params) {
   return out;
 }
 
+// #60: text hidden with HTML or CSS. One linear pass over the start tags, no
+// HTML parser and no dependencies. Covered: a `style` declaration of
+// `display:none`, `visibility:hidden`, `font-size:0` (or 0px/0em/...) or
+// `opacity:0`, and the `hidden` attribute, when the element holds text.
+// Not covered, on purpose: white-on-white text, text moved off screen, style
+// sheets, CSS classes and HTML comments -- all ordinary in Markdown. A half
+// transparent element (`opacity:0.5`) or `font-size:1px` is visible and must
+// stay calm. The hidden words are never repeated: the answer only uses WORDS.
+function isHiddenStartTag(tag) {
+  const attrs = tag.toLowerCase().replace(/^\s*[a-z][a-z0-9:-]*/, '');
+  if (/^\s*[!/?]/.test(tag)) return false;
+  if (/(?:^|\s)hidden(?:\s|=|$)/.test(attrs)) return true;
+  const m = /(?:^|\s)style\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(attrs);
+  if (!m) return false;
+  for (const decl of (m[1] || m[2] || '').split(';')) {
+    const colon = decl.indexOf(':');
+    if (colon < 0) continue;
+    const key = decl.slice(0, colon).trim();
+    const val = decl.slice(colon + 1).trim();
+    if ((key === 'display' && val === 'none')
+      || (key === 'visibility' && val === 'hidden')
+      || (key === 'font-size' && /^0(?:px|pt|em|rem|%|vh|vw)?$/.test(val))
+      || (key === 'opacity' && /^0(?:\.0+)?$/.test(val))) return true;
+  }
+  return false;
+}
+
+function hiddenMarkup(s) {
+  let at = 0;
+  while ((at = s.indexOf('<', at)) !== -1) {
+    const end = s.indexOf('>', at + 1);
+    if (end === -1) return false; // an unterminated '<' is not a tag we can read
+    if (isHiddenStartTag(s.slice(at + 1, end))) {
+      const next = s.indexOf('<', end + 1);
+      const text = s.slice(end + 1, next === -1 ? s.length : next);
+      if (/\S/.test(text)) return true; // only when the element holds text
+    }
+    at = end + 1;
+  }
+  return false;
+}
+
 // The checks on a text. `file` is the name of the file it came from, when it did.
 // This builds the answer but does not finish it: checkFile starts from the same
 // answer, adds the checks that need the file's name, and then calls finish()
@@ -127,10 +170,11 @@ function scanText(whole, file) {
   const found = [];
   const have = new Set();
   const put = (key, sev, n, params) => { if (have.has(key)) return; have.add(key); found.push(finding(key, sev, n, params)); };
-  const checked = ['hidden characters', 'sentences that tell an AI to ignore its rules', 'keys and passwords'];
+  const checked = ['hidden characters', 'sentences that tell an AI to ignore its rules', 'keys and passwords', 'text hidden with HTML or CSS'];
   let r = { reasons: [] };
   try { r = T.scanText(s); } catch (_) { /* a text that breaks a check is itself a reason to be careful */ put('file.injectionPhrase', 'watch'); }
   for (const x of r.reasons) put(x.key, x.sev === 'alarm' ? 'alarm' : 'watch', x.params && typeof x.params.n === 'number' ? x.params.n : undefined, x.params);
+  if (hiddenMarkup(s)) put('file.hiddenMarkup', 'watch');
   if (CP) {
     checked.push('orders to copy an AI');
     try {
