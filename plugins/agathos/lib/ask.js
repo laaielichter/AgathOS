@@ -117,9 +117,12 @@ function finding(key, severity, n, params) {
 // transparent element (`opacity:0.5`) or `font-size:1px` is visible and must
 // stay calm. The hidden words are never repeated: the answer only uses WORDS.
 function isHiddenStartTag(tag) {
-  const attrs = tag.toLowerCase().replace(/^\s*[a-z][a-z0-9:-]*/, '');
   if (/^\s*[!/?]/.test(tag)) return false;
-  if (/(?:^|\s)hidden(?:\s|=|$)/.test(attrs)) return true;
+  const attrs = tag.toLowerCase().replace(/^\s*[a-z][a-z0-9:-]*/, '');
+  // A quoted value is data, not an attribute: title="not hidden here" must not
+  // be read as the `hidden` attribute. Mask quoted values before testing.
+  const bare = attrs.replace(/"[^"]*"|'[^']*'/g, '""');
+  if (/(?:^|\s)hidden(?:\s|=|$)/.test(bare)) return true;
   const m = /(?:^|\s)style\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(attrs);
   if (!m) return false;
   for (const decl of (m[1] || m[2] || '').split(';')) {
@@ -141,9 +144,29 @@ function hiddenMarkup(s) {
     const end = s.indexOf('>', at + 1);
     if (end === -1) return false; // an unterminated '<' is not a tag we can read
     if (isHiddenStartTag(s.slice(at + 1, end))) {
-      const next = s.indexOf('<', end + 1);
-      const text = s.slice(end + 1, next === -1 ? s.length : next);
-      if (/\S/.test(text)) return true; // only when the element holds text
+      // The hidden element may wrap nested markup (e.g. <div hidden><span>text</span></div>).
+      // Walk forward over the tags until the matching close tag, keeping the text
+      // between them; if any of it is non-whitespace the visible text is hidden.
+      // One linear pass, no backtracking, capped by a small tag budget.
+      let depth = 0;
+      let p = end + 1;
+      let found = false;
+      for (let budget = 0; budget < 512 && p < s.length; budget++) {
+        const lt = s.indexOf('<', p);
+        if (/\S/.test(s.slice(p, lt === -1 ? s.length : lt))) { found = true; break; }
+        if (lt === -1) break;
+        const gt = s.indexOf('>', lt + 1);
+        if (gt === -1) break;
+        const inner = s.slice(lt + 1, gt).trim();
+        if (/^\//.test(inner)) {
+          if (depth === 0) break; // the close tag of our hidden element
+          depth--;
+        } else if (!/^[!/?]/.test(inner) && !/\/$/.test(inner)) {
+          depth++; // a nested start tag, not self-closing
+        }
+        p = gt + 1;
+      }
+      if (found) return true;
     }
     at = end + 1;
   }
