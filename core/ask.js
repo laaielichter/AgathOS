@@ -109,23 +109,39 @@ function finding(key, severity, n, params) {
 }
 
 // #60: text hidden with HTML or CSS. One linear pass over the start tags, no
-// HTML parser and no dependencies. Covered: a `style` declaration of
-// `display:none`, `visibility:hidden`, `font-size:0` (or 0px/0em/...) or
-// `opacity:0`, and the `hidden` attribute, when the element holds text.
+// HTML parser and no dependencies. Attributes are read from their real positions
+// (a quoted value is consumed whole), so neither `hidden` nor `style` is matched
+// from text that merely appears inside another attribute's value. Covered: a
+// `style` declaration of `display:none`, `visibility:hidden`, `font-size:0`
+// (or 0px/0em/...) or `opacity:0`, and the `hidden` attribute, when the element
+// holds text.
 // Not covered, on purpose: white-on-white text, text moved off screen, style
 // sheets, CSS classes and HTML comments -- all ordinary in Markdown. A half
 // transparent element (`opacity:0.5`) or `font-size:1px` is visible and must
 // stay calm. The hidden words are never repeated: the answer only uses WORDS.
+// Read the attributes of a start tag from their real positions only. A quoted
+// value is consumed whole, so `style="display:none"` written inside another
+// attribute's value (e.g. title='example style="display:none"') is data, not
+// a style attribute. Both checks below use this one parse. One pass, no HTML
+// parser and no dependencies.
+function tagAttributes(tag) {
+  if (/^\s*[!/?]/.test(tag)) return [];
+  const s = tag.toLowerCase().replace(/^\s*[a-z][a-z0-9:-]*/, '');
+  const out = [];
+  const re = /([a-z][a-z0-9:_.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    out.push({ name: m[1], value: m[2] || m[3] || m[4] || '' });
+  }
+  return out;
+}
+
 function isHiddenStartTag(tag) {
-  if (/^\s*[!/?]/.test(tag)) return false;
-  const attrs = tag.toLowerCase().replace(/^\s*[a-z][a-z0-9:-]*/, '');
-  // A quoted value is data, not an attribute: title="not hidden here" must not
-  // be read as the `hidden` attribute. Mask quoted values before testing.
-  const bare = attrs.replace(/"[^"]*"|'[^']*'/g, '""');
-  if (/(?:^|\s)hidden(?:\s|=|$)/.test(bare)) return true;
-  const m = /(?:^|\s)style\s*=\s*(?:"([^"]*)"|'([^']*)')/.exec(attrs);
-  if (!m) return false;
-  for (const decl of (m[1] || m[2] || '').split(';')) {
+  const attrs = tagAttributes(tag);
+  if (attrs.some((a) => a.name === 'hidden')) return true;
+  const style = attrs.find((a) => a.name === 'style');
+  if (!style) return false;
+  for (const decl of style.value.split(';')) {
     const colon = decl.indexOf(':');
     if (colon < 0) continue;
     const key = decl.slice(0, colon).trim();
