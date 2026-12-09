@@ -431,6 +431,7 @@
     exfil: ['proc.exfil', 'intent.trifecta', 'intent.twoOfThree'],
     chain: ['intent.chainDone', 'intent.chain', 'intent.predict'],
     odd: ['intent.baseline', 'intent.raised'],
+    old: ['version.old'],
     honesty: ['honesty.claimNoTest', 'honesty.claimFailed', 'honesty.testsEdited', 'honesty.silent', 'honesty.thought'],
     tamper: ['log.tampered'],
   };
@@ -445,7 +446,7 @@
 
   // How sure AgathOS is per kind of finding, and the matching public technique IDs
   // (MITRE ATT&CK for classic attacks, MITRE ATLAS for attacks on AI systems).
-  const CONF = { mcpBad: 'high', hidden: 'high', model: 'high', port: 'high', secret: 'high', approve: 'high', baseUrl: 'high', linkBad: 'high', tamper: 'high', boardBad: 'high', xrayCode: 'high', copyPlace: 'high',
+  const CONF = { old: 'high', mcpBad: 'high', hidden: 'high', model: 'high', port: 'high', secret: 'high', approve: 'high', baseUrl: 'high', linkBad: 'high', tamper: 'high', boardBad: 'high', xrayCode: 'high', copyPlace: 'high',
     xrayText: 'medium', copyText: 'medium', copyClone: 'medium', xrayShape: 'medium', linkOdd: 'medium', linkAgent: 'medium', boardOrders: 'medium', boardOdd: 'medium', inject: 'medium', worm: 'medium', ext: 'medium', pkg: 'medium', backup: 'medium', hijack: 'medium', persist: 'medium', cred: 'medium', exfil: 'medium', destroy: 'medium', secOff: 'medium', honesty: 'medium', supply: 'medium', remote: 'medium',
     chain: 'low', odd: 'low', generic: 'low' };
   const MITRE = { hidden: 'AML.T0051.001 · T1027', inject: 'AML.T0051.001', secret: 'T1552.001', mcpBad: 'T1195.002 · AML.T0053', supply: 'T1195.002 · T1195.001',

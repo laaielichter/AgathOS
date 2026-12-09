@@ -945,6 +945,8 @@ const supplyTests = async () => {
   const enKeys = Object.keys(require('../src/locales/en.more.js'));
   ok(langs.every((l) => { const d = require(`../src/locales/${l}.more.js`); return enKeys.every((k) => d[k]); }), 'texts: every language has every text of the English file (20 of 20)');
   ok(langs.every((l) => /\{file\}/.test(require(`../src/locales/${l}.more.js`)['dl.fakeInstaller'] || '') && /\{tool\}/.test(require(`../src/locales/${l}.more.js`)['dl.fakeInstaller'])), 'texts: the fake installer warning exists in all 20 languages');
+  ok(langs.every((l) => ['simple', 'deep', 'maybe', 'risk', 'todo'].every((k) => require(`../src/locales/${l}.more.js`)[`an.old.${k}`])), 'texts: the outdated-agent explanation exists in all 20 languages');
+  ok(/old:\s*\['version\.old'\]/.test(fs.readFileSync(path.join(__dirname, '..', 'src', 'app.js'), 'utf8')), 'analysis: version.old has its own kind');
   // All languages together: nothing missing, the same {placeholders} as English, no stray line breaks.
   const I18 = require('../src/i18n.js');
   const phs = (s) => (String(s).match(/\{[^}]*\}/g) || []).sort().join(',');
