@@ -113,8 +113,9 @@ function finding(key, severity, n, params) {
 // (a quoted value is consumed whole), so neither `hidden` nor `style` is matched
 // from text that merely appears inside another attribute's value. Covered: a
 // `style` declaration of `display:none`, `visibility:hidden`, `font-size:0`
-// (or 0px/0em/...) or `opacity:0`, and the `hidden` attribute, when the element
-// holds text.
+// (or 0px/0em/...) or `opacity:0` (each with an optional `!important` priority),
+// and the `hidden` attribute, when the element holds text. A `>` inside a quoted
+// attribute value (e.g. title="a > b") no longer ends the tag early.
 // Not covered, on purpose: white-on-white text, text moved off screen, style
 // sheets, CSS classes and HTML comments -- all ordinary in Markdown. A half
 // transparent element (`opacity:0.5`) or `font-size:1px` is visible and must
@@ -136,6 +137,24 @@ function tagAttributes(tag) {
   return out;
 }
 
+// Find the index of the `>` that actually closes a start tag beginning at `at`
+// (the '<'), skipping any `>` that sits inside a quoted attribute value such as
+// title="a > b". Unquoted attribute values cannot legally contain `>`. One pass.
+function tagEnd(s, at) {
+  let quote = '';
+  for (let i = at + 1; i < s.length; i++) {
+    const c = s[i];
+    if (quote) {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") {
+      quote = c;
+    } else if (c === '>') {
+      return i;
+    }
+  }
+  return -1;
+}
+
 function isHiddenStartTag(tag) {
   const attrs = tagAttributes(tag);
   if (attrs.some((a) => a.name === 'hidden')) return true;
@@ -145,7 +164,9 @@ function isHiddenStartTag(tag) {
     const colon = decl.indexOf(':');
     if (colon < 0) continue;
     const key = decl.slice(0, colon).trim();
-    const val = decl.slice(colon + 1).trim();
+    // A CSS priority suffix (`!important`, any case, optional spaces before it)
+    // does not change whether a declaration hides the element.
+    const val = decl.slice(colon + 1).trim().replace(/\s*!\s*important\s*$/i, '').trim();
     if ((key === 'display' && val === 'none')
       || (key === 'visibility' && val === 'hidden')
       || (key === 'font-size' && /^0(?:px|pt|em|rem|%|vh|vw)?$/.test(val))
@@ -157,7 +178,7 @@ function isHiddenStartTag(tag) {
 function hiddenMarkup(s) {
   let at = 0;
   while ((at = s.indexOf('<', at)) !== -1) {
-    const end = s.indexOf('>', at + 1);
+    const end = tagEnd(s, at);
     if (end === -1) return false; // an unterminated '<' is not a tag we can read
     if (isHiddenStartTag(s.slice(at + 1, end))) {
       // The hidden element may wrap nested markup (e.g. <div hidden><span>text</span></div>).
@@ -171,7 +192,7 @@ function hiddenMarkup(s) {
         const lt = s.indexOf('<', p);
         if (/\S/.test(s.slice(p, lt === -1 ? s.length : lt))) { found = true; break; }
         if (lt === -1) break;
-        const gt = s.indexOf('>', lt + 1);
+        const gt = tagEnd(s, lt);
         if (gt === -1) break;
         const inner = s.slice(lt + 1, gt).trim();
         if (/^\//.test(inner)) {
