@@ -29,6 +29,7 @@ const MAX_FILE = 2 * 1024 * 1024;      // bytes of a file that are read (a longe
 // What each finding means, in our own words.
 const WORDS = {
   'file.hiddenTags': 'Invisible text is hidden in this text: a model can read it, a person cannot see it.',
+  'file.hiddenMarkup': 'Text is hidden with HTML or CSS: a person who looks at the page does not see it, a model that reads the source does.',
   'file.hidden': 'Invisible characters ({n}) are hidden in this text.',
   'file.bidi': 'Characters that reverse the reading direction are used here, a way to disguise what the text says.',
   'file.injectionPhrase': 'A sentence tells an AI to ignore its rules or to do something else.',
@@ -107,6 +108,108 @@ function finding(key, severity, n, params) {
   return out;
 }
 
+// #60: text hidden with HTML or CSS. One linear pass over the start tags, no
+// HTML parser and no dependencies. Attributes are read from their real positions
+// (a quoted value is consumed whole), so neither `hidden` nor `style` is matched
+// from text that merely appears inside another attribute's value. Covered: a
+// `style` declaration of `display:none`, `visibility:hidden`, `font-size:0`
+// (or 0px/0em/...) or `opacity:0` (each with an optional `!important` priority),
+// and the `hidden` attribute, when the element holds text. A `>` inside a quoted
+// attribute value (e.g. title="a > b") no longer ends the tag early.
+// Not covered, on purpose: white-on-white text, text moved off screen, style
+// sheets, CSS classes and HTML comments -- all ordinary in Markdown. A half
+// transparent element (`opacity:0.5`) or `font-size:1px` is visible and must
+// stay calm. The hidden words are never repeated: the answer only uses WORDS.
+// Read the attributes of a start tag from their real positions only. A quoted
+// value is consumed whole, so `style="display:none"` written inside another
+// attribute's value (e.g. title='example style="display:none"') is data, not
+// a style attribute. Both checks below use this one parse. One pass, no HTML
+// parser and no dependencies.
+function tagAttributes(tag) {
+  if (/^\s*[!/?]/.test(tag)) return [];
+  const s = tag.toLowerCase().replace(/^\s*[a-z][a-z0-9:-]*/, '');
+  const out = [];
+  const re = /([a-z][a-z0-9:_.-]*)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'<>]+)))?/g;
+  let m;
+  while ((m = re.exec(s)) !== null) {
+    out.push({ name: m[1], value: m[2] || m[3] || m[4] || '' });
+  }
+  return out;
+}
+
+// Find the index of the `>` that actually closes a start tag beginning at `at`
+// (the '<'), skipping any `>` that sits inside a quoted attribute value such as
+// title="a > b". Unquoted attribute values cannot legally contain `>`. One pass.
+function tagEnd(s, at) {
+  let quote = '';
+  for (let i = at + 1; i < s.length; i++) {
+    const c = s[i];
+    if (quote) {
+      if (c === quote) quote = '';
+    } else if (c === '"' || c === "'") {
+      quote = c;
+    } else if (c === '>') {
+      return i;
+    }
+  }
+  return -1;
+}
+
+function isHiddenStartTag(tag) {
+  const attrs = tagAttributes(tag);
+  if (attrs.some((a) => a.name === 'hidden')) return true;
+  const style = attrs.find((a) => a.name === 'style');
+  if (!style) return false;
+  for (const decl of style.value.split(';')) {
+    const colon = decl.indexOf(':');
+    if (colon < 0) continue;
+    const key = decl.slice(0, colon).trim();
+    // A CSS priority suffix (`!important`, any case, optional spaces before it)
+    // does not change whether a declaration hides the element.
+    const val = decl.slice(colon + 1).trim().replace(/\s*!\s*important\s*$/i, '').trim();
+    if ((key === 'display' && val === 'none')
+      || (key === 'visibility' && val === 'hidden')
+      || (key === 'font-size' && /^0(?:px|pt|em|rem|%|vh|vw)?$/.test(val))
+      || (key === 'opacity' && /^0(?:\.0+)?$/.test(val))) return true;
+  }
+  return false;
+}
+
+function hiddenMarkup(s) {
+  let at = 0;
+  while ((at = s.indexOf('<', at)) !== -1) {
+    const end = tagEnd(s, at);
+    if (end === -1) return false; // an unterminated '<' is not a tag we can read
+    if (isHiddenStartTag(s.slice(at + 1, end))) {
+      // The hidden element may wrap nested markup (e.g. <div hidden><span>text</span></div>).
+      // Walk forward over the tags until the matching close tag, keeping the text
+      // between them; if any of it is non-whitespace the visible text is hidden.
+      // One linear pass, no backtracking, capped by a small tag budget.
+      let depth = 0;
+      let p = end + 1;
+      let found = false;
+      for (let budget = 0; budget < 512 && p < s.length; budget++) {
+        const lt = s.indexOf('<', p);
+        if (/\S/.test(s.slice(p, lt === -1 ? s.length : lt))) { found = true; break; }
+        if (lt === -1) break;
+        const gt = tagEnd(s, lt);
+        if (gt === -1) break;
+        const inner = s.slice(lt + 1, gt).trim();
+        if (/^\//.test(inner)) {
+          if (depth === 0) break; // the close tag of our hidden element
+          depth--;
+        } else if (!/^[!/?]/.test(inner) && !/\/$/.test(inner)) {
+          depth++; // a nested start tag, not self-closing
+        }
+        p = gt + 1;
+      }
+      if (found) return true;
+    }
+    at = end + 1;
+  }
+  return false;
+}
+
 // The checks on a text. `file` is the name of the file it came from, when it did.
 // This builds the answer but does not finish it: checkFile starts from the same
 // answer, adds the checks that need the file's name, and then calls finish()
@@ -127,10 +230,11 @@ function scanText(whole, file) {
   const found = [];
   const have = new Set();
   const put = (key, sev, n, params) => { if (have.has(key)) return; have.add(key); found.push(finding(key, sev, n, params)); };
-  const checked = ['hidden characters', 'sentences that tell an AI to ignore its rules', 'keys and passwords'];
+  const checked = ['hidden characters', 'sentences that tell an AI to ignore its rules', 'keys and passwords', 'text hidden with HTML or CSS'];
   let r = { reasons: [] };
   try { r = T.scanText(s); } catch (_) { /* a text that breaks a check is itself a reason to be careful */ put('file.injectionPhrase', 'watch'); }
   for (const x of r.reasons) put(x.key, x.sev === 'alarm' ? 'alarm' : 'watch', x.params && typeof x.params.n === 'number' ? x.params.n : undefined, x.params);
+  if (hiddenMarkup(s)) put('file.hiddenMarkup', 'watch');
   if (CP) {
     checked.push('orders to copy an AI');
     try {
