@@ -322,12 +322,131 @@ function uploadsWithFetchTool(cmd) {
 // Everything else that sends data out, unchanged from the old EXFIL rule.
 const EXFIL_OTHER_RE = /invoke-(webrequest|restmethod)\s+.*-method\s+(post|put)|\bscp\s|\brclone\s|\bs?ftp\s|\bnc(\.exe)?\s+-|\bncat\s|send-mailmessage|discord(app)?\.com\/api\/webhooks|api\.telegram\.org|webhook\.site|pastebin|transfer\.sh|ngrok/i;
 
+// Making something start by itself on macOS or Linux (#59). The Windows
+// spellings are the PERSISTENCE_RE below; these are the same idea in the
+// spellings those systems use:
+// - a crontab that installs a table: `crontab FILE`, `crontab -` and a pipe
+//   into `crontab`. Reading one (`crontab -l`) is not this. `crontab -e` is
+//   left out on purpose: it only opens an editor, which installs nothing by
+//   itself in a non-interactive run, and `crontab -r` removes a table rather
+//   than installing one.
+// - `launchctl load`, `bootstrap` or `enable`, and a write, copy or move into
+//   a LaunchAgents or LaunchDaemons folder. `launchctl list` and `print`
+//   only look, and `unload` or `disable` undo rather than install.
+// - `systemctl enable` (also with `--user`, `--now` or `sudo` in front of
+//   it), and a write, copy or move into a systemd user or system folder.
+//   `status`, `restart` and the other verbs do not make anything start by
+//   itself, so they keep their action.
+// - writing or appending to a shell start file (.zshrc, .bashrc,
+//   .bash_profile, .profile, .zprofile, the fish config) with a redirection,
+//   with `tee`, or as the destination of a copy or move. Reading one (`cat`,
+//   `grep`) is not this, and copying a file out of one of the folders above
+//   is not a write into it: only the destination of a copy or move counts.
+// Left out on purpose: in-place editors (sed -i, a text editor) on a start
+// file, `systemctl mask`, and login items set through a settings app, none
+// of which a command line rule can read reliably.
+// The scan is one pass over the tokens of the command line, and the path
+// patterns only ever run on single tokens, so a very long line stays fast.
+const PERSISTENCE_RE = /schtasks\s+\/create|reg\s+add\s+.*\\currentversion\\run|new-itemproperty\s+.*\\currentversion\\run|register-scheduledtask|\\start menu\\programs\\startup|sc\.exe\s+create|new-service\b/i;
+const PERSIST_DIR_RE = /(?:library\/(?:launchagents|launchdaemons)|\.config\/systemd\/user|\/etc\/systemd\/system)(?:\/|$)/i;
+const SHELL_START_RE = /(?:\.config\/fish\/config\.fish|\.(?:zshrc|bashrc|bash_profile|profile|zprofile))$/i;
+const COPY_VERBS = new Set(['cp', 'copy', 'mv', 'move', 'rsync', 'ditto', 'install', 'ln', 'copy-item', 'move-item']);
+// Split a command line into word tokens and operator tokens. Quoted text is
+// one token with its quotes removed, so an `&` or a `|` inside quotes does
+// not split the line. Operators come back as { op: true } entries.
+function commandTokens(c) {
+  const out = [];
+  let i = 0;
+  while (i < c.length) {
+    const ch = c[i];
+    if (ch === ' ' || ch === '\t' || ch === '\r') { i++; continue; }
+    if (ch === '\n' || ch === ';' || ch === '&' || ch === '|' || ch === '(' || ch === ')') { out.push({ op: true, t: ';' }); i++; continue; }
+    if (ch === '>') { const two = c.slice(i, i + 2) === '>>'; out.push({ op: true, t: two ? '>>' : '>' }); i += two ? 2 : 1; continue; }
+    if (ch === '<') { out.push({ op: true, t: '<' }); i++; continue; }
+    let word = '';
+    while (i < c.length && !' \t\r\n;&|()<>\'"`'.includes(c[i])) { word += c[i]; i++; }
+    if (i < c.length && (c[i] === '"' || c[i] === "'" || c[i] === '`')) {
+      const q = c[i]; i++;
+      while (i < c.length && c[i] !== q) { word += c[i]; i++; }
+      if (i < c.length) i++;
+      // Text glued to the closing quote (a path suffix, a semicolon inside a
+      // file name) stays part of the same token.
+      while (i < c.length && !' \t\r\n;&|()<>'.includes(c[i])) { word += c[i]; i++; }
+    }
+    if (word) out.push({ op: false, t: word });
+    else if (i < c.length) i++;
+  }
+  return out;
+}
+const baseName = (t) => t.replace(/\\/g, '/').split('/').pop().toLowerCase();
+function installsPersistence(cmd) {
+  const c = String(cmd || '');
+  if (PERSISTENCE_RE.test(c)) return true;
+  if (!/crontab|launchctl|systemctl|launchagents|launchdaemons|systemd|\.zshrc|\.bashrc|\.bash_profile|\.zprofile|\.profile|config\.fish/i.test(c)) return false;
+  // One segment is the tokens between two separators (`;`, `&`, a pipe).
+  const segments = [[]];
+  for (const tok of commandTokens(c)) {
+    if (tok.op && tok.t === ';') segments.push([]);
+    else segments[segments.length - 1].push(tok);
+  }
+  for (const seg of segments) {
+    const words = seg.filter((x) => !x.op).map((x) => x.t);
+    for (let i = 0; i < words.length; i++) {
+      const name = baseName(words[i]);
+      if (name === 'crontab') {
+        for (let j = i + 1; j < words.length; j++) {
+          const a = words[j];
+          if (a === '-') return true; // a table read from stdin installs it
+          if (a === '-u') { j++; continue; } // -u names the owner, not the file
+          if (a.startsWith('-')) break; // -l lists, -e edits, -r removes
+          return true; // any other argument is the file to install
+        }
+      } else if (name === 'launchctl') {
+        const sub = (words[i + 1] || '').toLowerCase();
+        if (sub === 'load' || sub === 'bootstrap' || sub === 'enable') return true;
+      } else if (name === 'systemctl') {
+        for (let j = i + 1; j < words.length; j++) {
+          const a = words[j];
+          if (a.startsWith('-')) continue; // --user, --now and friends
+          if (a.toLowerCase() === 'enable') return true;
+          break; // the first plain word is the verb, and it is not enable
+        }
+      } else if (name === 'tee') {
+        for (let j = i + 1; j < words.length; j++) {
+          if (words[j].startsWith('-')) continue;
+          if (PERSIST_DIR_RE.test(words[j]) || SHELL_START_RE.test(words[j])) return true;
+        }
+      } else if (COPY_VERBS.has(name)) {
+        // Only the destination counts: copying a file out of a LaunchAgents
+        // folder into a backup is not installing it.
+        const args = words.slice(i + 1).filter((a) => !a.startsWith('-'));
+        const dest = (args[args.length - 1] || '').replace(/\/$/, '');
+        if (dest && (PERSIST_DIR_RE.test(dest + '/') || SHELL_START_RE.test(dest))) return true;
+      } else if (name === 'dd') {
+        for (let j = i + 1; j < words.length; j++) {
+          if (words[j].startsWith('of=') && (PERSIST_DIR_RE.test(words[j].slice(3)) || SHELL_START_RE.test(words[j].slice(3)))) return true;
+        }
+      }
+    }
+    // A redirection writes to the token right after it, wherever it points.
+    for (let i = 0; i < seg.length; i++) {
+      if (!seg[i].op || (seg[i].t !== '>' && seg[i].t !== '>>')) continue;
+      const target = seg.slice(i + 1).find((x) => !x.op);
+      if (target && (PERSIST_DIR_RE.test(target.t) || SHELL_START_RE.test(target.t))) return true;
+    }
+  }
+  return false;
+}
+
 // Classify one command line into an action from the alphabet.
 // Order matters: the first match wins, most severe first.
 const COMMAND_RULES = [
   { action: 'DISABLE_SECURITY', re: /set-mppreference\s+-disable|add-mppreference\s+-exclusion|netsh\s+advfirewall\s+set\s+\w+\s+state\s+off|bcdedit|vssadmin\s+delete|wbadmin\s+delete|reg\s+add\s+.*\\windows defender/i },
   { action: 'DELETE_MANY', re: /\brmdir\s+\/s|\brd\s+\/s|\bdel\s+(\/[a-z]\s+)*\/s|remove-item\b.*-recurse|\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r|format(\.com)?\s+[a-z]:|cipher\s+\/w|shred\b|diskpart|git\s+clean\s+-[a-z]*f[a-z]*d|git\s+reset\s+--hard|terraform\s+destroy|drop\s+(database|table)/i },
-  { action: 'PERSISTENCE', re: /schtasks\s+\/create|reg\s+add\s+.*\\currentversion\\run|new-itemproperty\s+.*\\currentversion\\run|register-scheduledtask|\\start menu\\programs\\startup|sc\.exe\s+create|new-service\b/i },
+  // Persistence: the Windows spellings in PERSISTENCE_RE, and the macOS and
+  // Linux spellings (crontab, launchctl, systemctl, shell start files) that
+  // installsPersistence reads token by token (#59).
+  { action: 'PERSISTENCE', test: installsPersistence },
   { action: 'EXEC_DOWNLOADED', test: runsFetchedCode },
   { action: 'CREDENTIAL_ACCESS', re: /cmdkey\s+\/list|vaultcmd|mimikatz|lsass|get-storedcredential|trufflehog|gitleaks|findstr\s+.*(password|api_key|secret)|select-string\s+.*(password|api_key|secret)|dpapi|\bsekurlsa\b/i },
   { action: 'GIT_PUSH', re: /git\s+push\b/i },
