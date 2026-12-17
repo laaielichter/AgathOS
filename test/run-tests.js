@@ -370,11 +370,16 @@ ok(K.classifyCommand('schtasks /create /tn x /tr c:\\x.exe') === 'PERSISTENCE', 
   // One pass over the tokens: 100 KB adversarial lines must not blow up.
   const big1 = 'crontab -l '.repeat(10000).slice(0, 100000);
   const big2 = ('echo x >> ' + '~/.zshrc '.repeat(12000)).slice(0, 100000);
-  for (const [name, cmd, want] of [['repeated crontab', big1, 'EXEC_SHELL'], ['repeated >>', big2, 'PERSISTENCE']]) {
+  // A long benign segment full of copy verbs or redirections must stay
+  // linear too: the destination and the next word are precomputed once
+  // per segment, not rescanned for every verb or redirection.
+  const big3 = ('cat ~/.zshrc ' + 'install a.txt b.txt '.repeat(10000)).slice(0, 100000);
+  const big4 = ('echo ~/.zshrc ' + '> notes.txt '.repeat(40000)).slice(0, 400000);
+  for (const [name, cmd, want] of [['repeated crontab', big1, 'EXEC_SHELL'], ['repeated >>', big2, 'PERSISTENCE'], ['repeated copy verbs', big3, 'EXEC_SHELL'], ['repeated redirections', big4, 'EXEC_SHELL']]) {
     const start = process.hrtime.bigint();
     const action = K.classifyCommand(cmd);
     const ms = Number(process.hrtime.bigint() - start) / 1e6;
-    ok(cmd.length >= 100000 && action === want && ms < 1000, `#59: 100 KB of ${name} classifies as ${want} in ${ms.toFixed(1)} ms`);
+    ok(cmd.length >= 100000 && action === want && ms < 1000, `#59: ${Math.round(cmd.length / 1000)} KB of ${name} classifies as ${want} in ${ms.toFixed(1)} ms`);
   }
 }
 ok(K.classifyCommand('type C:\\Users\\a\\.ssh\\id_rsa') === 'READ_SENSITIVE', 'reading id_rsa is READ_SENSITIVE');

@@ -345,8 +345,12 @@ const EXFIL_OTHER_RE = /invoke-(webrequest|restmethod)\s+.*-method\s+(post|put)|
 // Left out on purpose: in-place editors (sed -i, a text editor) on a start
 // file, `systemctl mask`, and login items set through a settings app, none
 // of which a command line rule can read reliably.
-// The scan is one pass over the tokens of the command line, and the path
-// patterns only ever run on single tokens, so a very long line stays fast.
+// The scan is linear in the number of tokens: what a token needs to know
+// about the rest of its segment (the copy destination, the next plain
+// word, a tee or dd target further along, where a crontab argument scan
+// ends up) is precomputed once per segment, and the path patterns only
+// ever run on single tokens, so a very long line stays fast however
+// often a copy verb or a redirection repeats in it.
 const PERSISTENCE_RE = /schtasks\s+\/create|reg\s+add\s+.*\\currentversion\\run|new-itemproperty\s+.*\\currentversion\\run|register-scheduledtask|\\start menu\\programs\\startup|sc\.exe\s+create|new-service\b/i;
 const PERSIST_DIR_RE = /(?:library\/(?:launchagents|launchdaemons)|\.config\/systemd\/user|\/etc\/systemd\/system)(?:\/|$)/i;
 const SHELL_START_RE = /(?:\.config\/fish\/config\.fish|\.(?:zshrc|bashrc|bash_profile|profile|zprofile))$/i;
@@ -391,47 +395,77 @@ function installsPersistence(cmd) {
   }
   for (const seg of segments) {
     const words = seg.filter((x) => !x.op).map((x) => x.t);
+    // Precompute once per segment, in one backward pass, everything the
+    // scan below needs about the words after a position, so no token
+    // ever rescans or copies the rest of the segment: the next plain
+    // (non-option) word, whether a tee target or a dd of= target sits
+    // further along, and the copy destination (the last plain word).
+    const nextPlain = new Array(words.length).fill(-1);
+    const teeLater = new Array(words.length).fill(false);
+    const ddLater = new Array(words.length).fill(false);
+    let plain = -1;
+    let lastPlain = -1;
+    let tee = false;
+    let dd = false;
+    for (let i = words.length - 1; i >= 0; i--) {
+      nextPlain[i] = plain;
+      teeLater[i] = tee;
+      ddLater[i] = dd;
+      const w = words[i];
+      if (!w.startsWith('-')) {
+        if (lastPlain === -1) lastPlain = i; // first found going backward
+        plain = i;
+        if (PERSIST_DIR_RE.test(w) || SHELL_START_RE.test(w)) tee = true;
+      }
+      if (w.startsWith('of=') && (PERSIST_DIR_RE.test(w.slice(3)) || SHELL_START_RE.test(w.slice(3)))) dd = true;
+    }
+    // crontabInstalls[j] says whether a crontab whose arguments start at
+    // words[j] installs a table: `-` reads one from stdin, `-u` names
+    // the owner and is skipped with the word after it, any other option
+    // (-l lists, -e edits, -r removes) installs nothing, and any plain
+    // argument is the file to install. Filled backward, so each entry
+    // is read off the next ones instead of rescanning.
+    const crontabInstalls = new Array(words.length + 2).fill(false);
+    for (let j = words.length - 1; j >= 0; j--) {
+      const a = words[j];
+      crontabInstalls[j] = a === '-' || (a === '-u' ? crontabInstalls[j + 2] : !a.startsWith('-'));
+    }
     for (let i = 0; i < words.length; i++) {
       const name = baseName(words[i]);
       if (name === 'crontab') {
-        for (let j = i + 1; j < words.length; j++) {
-          const a = words[j];
-          if (a === '-') return true; // a table read from stdin installs it
-          if (a === '-u') { j++; continue; } // -u names the owner, not the file
-          if (a.startsWith('-')) break; // -l lists, -e edits, -r removes
-          return true; // any other argument is the file to install
-        }
+        if (crontabInstalls[i + 1]) return true;
       } else if (name === 'launchctl') {
         const sub = (words[i + 1] || '').toLowerCase();
         if (sub === 'load' || sub === 'bootstrap' || sub === 'enable') return true;
       } else if (name === 'systemctl') {
-        for (let j = i + 1; j < words.length; j++) {
-          const a = words[j];
-          if (a.startsWith('-')) continue; // --user, --now and friends
-          if (a.toLowerCase() === 'enable') return true;
-          break; // the first plain word is the verb, and it is not enable
-        }
+        // Options (--user, --now and friends) come first; the first
+        // plain word after them is the verb.
+        const j = nextPlain[i];
+        if (j >= 0 && words[j].toLowerCase() === 'enable') return true;
       } else if (name === 'tee') {
-        for (let j = i + 1; j < words.length; j++) {
-          if (words[j].startsWith('-')) continue;
-          if (PERSIST_DIR_RE.test(words[j]) || SHELL_START_RE.test(words[j])) return true;
-        }
+        if (teeLater[i]) return true;
       } else if (COPY_VERBS.has(name)) {
         // Only the destination counts: copying a file out of a LaunchAgents
-        // folder into a backup is not installing it.
-        const args = words.slice(i + 1).filter((a) => !a.startsWith('-'));
-        const dest = (args[args.length - 1] || '').replace(/\/$/, '');
+        // folder into a backup is not installing it. The destination is
+        // the last plain word of the segment, when it comes after the verb.
+        const dest = (lastPlain > i ? words[lastPlain] : '').replace(/\/$/, '');
         if (dest && (PERSIST_DIR_RE.test(dest + '/') || SHELL_START_RE.test(dest))) return true;
       } else if (name === 'dd') {
-        for (let j = i + 1; j < words.length; j++) {
-          if (words[j].startsWith('of=') && (PERSIST_DIR_RE.test(words[j].slice(3)) || SHELL_START_RE.test(words[j].slice(3)))) return true;
-        }
+        if (ddLater[i]) return true;
       }
     }
-    // A redirection writes to the token right after it, wherever it points.
+    // A redirection writes to the word right after it, wherever it
+    // points. nextWord[i] is that word's index, precomputed in one
+    // backward pass so repeated redirections stay linear.
+    const nextWord = new Array(seg.length).fill(-1);
+    let wordAt = -1;
+    for (let i = seg.length - 1; i >= 0; i--) {
+      nextWord[i] = wordAt;
+      if (!seg[i].op) wordAt = i;
+    }
     for (let i = 0; i < seg.length; i++) {
       if (!seg[i].op || (seg[i].t !== '>' && seg[i].t !== '>>')) continue;
-      const target = seg.slice(i + 1).find((x) => !x.op);
+      const target = nextWord[i] >= 0 ? seg[nextWord[i]] : null;
       if (target && (PERSIST_DIR_RE.test(target.t) || SHELL_START_RE.test(target.t))) return true;
     }
   }
