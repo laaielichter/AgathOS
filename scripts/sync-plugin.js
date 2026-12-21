@@ -9,7 +9,7 @@ const fs = require('fs');
 const path = require('path');
 
 const ROOT = path.join(__dirname, '..');
-const LIB = ['catalog', 'classify', 'textscan', 'untrusted', 'ask', 'util', 'links', 'copies', 'boards', 'supply', 'client', 'mcp'];
+const LIB = ['catalog', 'classify', 'textscan', 'untrusted', 'ask', 'util', 'links', 'copies', 'boards', 'supply', 'client', 'mcp', 'mcpcheck'];
 const TO = path.join(ROOT, 'plugins', 'agathos', 'lib');
 const MANIFEST = path.join(ROOT, 'plugins', 'agathos', '.claude-plugin', 'plugin.json');
 const CLI_FROM = path.join(ROOT, 'bin', 'agathos.js');
