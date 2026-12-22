@@ -267,8 +267,15 @@ const AGENT_HOME_RE = new RegExp(`${AGENT_HOME}|${AGENT_PROGRAM}`, 'i');
 // another stage such as `tee`; a fetch inside <(...), $(...) or backticks that is the argument of an
 // interpreter, eval, source or `.`; and the Windows spellings below. The interpreter's name has to end
 // where it starts, so `| sha256sum`, `| shasum`, `| node-jq` and `| tee file` stay reads (#31).
+// Also covered (#45): the interpreter given with a path (`| /bin/sh`, `| /usr/bin/env bash`), behind
+// `sudo` options that take a value (`| sudo -u root sh`), wrapped in brackets (`| (sh)`), started by
+// `busybox` (`| busybox sh`), and a fetch inside $(...) feeding a shell here-string
+// (`bash <<< "$(curl ...)"`). Those spellings are read token by token in pipeTargetRunsCode() below,
+// because one regular expression cannot skip an option's value.
 // Left out on purpose: `curl -o i.sh && bash i.sh` (two steps on one line, nothing says they belong
-// together) and `base64 -d | sh`, which runs something it did not download (#32).
+// together) and `base64 -d | sh`, which runs something it did not download (#32). A wrapper's
+// options are only skipped in the short window after a pipe, and only the common value-taking
+// spellings are listed, so a pipe into an ordinary program is never re-read as an interpreter.
 const FETCH_TOOL = String.raw`(?:curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)`;
 const INTERPRETER = String.raw`(?:sh|bash|zsh|dash|ash|ksh|fish|pwsh|powershell|python[0-9.]*|node|nodejs|ruby|perl|php|deno|bun|lua|iex|invoke-expression)`;
 const RUN_AS = String.raw`(?:sudo|doas|env|command|exec|nohup|nice|time|xargs)`;
@@ -278,14 +285,53 @@ const SUBSTITUTION_TO_INTERPRETER_RE = new RegExp(
   String.raw`(?:\b${INTERPRETER}|\beval|\bsource|(?:^|[\s;&|])\.)\s+(?:-\S+\s+)*["']?(?:<\(|\$\(|\x60)[^\n]{0,400}?\b${FETCH_TOOL}\b`,
   'i'
 );
+const HERESTRING_FETCH_RE = new RegExp(
+  String.raw`(?:\b${INTERPRETER}|\beval)\b[^\n;|]{0,120}?<<<\s*["']?\s*(?:\$\(|\x60)[^\n]{0,400}?\b${FETCH_TOOL}\b`,
+  'i'
+);
 
-// Does this command line fetch something and run it? (#31, #32)
+// The pipe spellings of #45, read token by token. Only the start of each pipe
+// stage is read (a short window, so a very long command line stays fast), and
+// a stage counts only when the first program in it, after any wrappers, is an
+// interpreter named exactly: `sh` counts, `sha256sum` and `node-jq` do not.
+const PIPE_INTERPRETERS = new Set(['sh', 'bash', 'zsh', 'dash', 'ash', 'ksh', 'fish', 'pwsh', 'powershell', 'node', 'nodejs', 'ruby', 'perl', 'php', 'deno', 'bun', 'lua', 'iex', 'invoke-expression']);
+const PIPE_WRAPPERS = new Set(['sudo', 'doas', 'env', 'command', 'exec', 'nohup', 'nice', 'time', 'xargs', 'busybox']);
+// Wrapper options whose value is the next token (`sudo -u root`, `env -u NAME`).
+const PIPE_WRAPPER_VALUE_OPTS = new Set(['-u', '-g', '-p', '-h', '-c', '-d', '-t', '--user', '--group', '--prompt', '--chdir', '--host']);
+function pipeStageProgram(token) {
+  const clean = String(token || '').replace(/^[\s("'{\x60]+/, '').replace(/[)"'};\x60]+$/, '');
+  const parts = clean.split(/[\\/]/);
+  return { clean, base: (parts[parts.length - 1] || '').toLowerCase() };
+}
+function pipeTargetRunsCode(c) {
+  for (let at = c.indexOf('|'); at !== -1; at = c.indexOf('|', at + 1)) {
+    if (c[at + 1] === '|') continue;
+    const tokens = c.slice(at + 1, at + 241).split(/\s+/).filter(Boolean);
+    let envSeen = false;
+    for (let i = 0; i < tokens.length && i < 16; i++) {
+      const { clean, base } = pipeStageProgram(tokens[i]);
+      if (!clean) continue;
+      if (/^python[0-9.]*$/.test(base) || PIPE_INTERPRETERS.has(base)) return true;
+      if (envSeen && /^[A-Za-z_][A-Za-z0-9_]*=/.test(clean)) continue;
+      if (!PIPE_WRAPPERS.has(base)) break;
+      envSeen = base === 'env';
+      // Skip this wrapper's options; a listed option also skips its value.
+      while (i + 1 < tokens.length && tokens[i + 1].startsWith('-') && tokens[i + 1] !== '-') {
+        const opt = tokens[i + 1].split('=')[0].toLowerCase();
+        i += tokens[i + 1].includes('=') || !PIPE_WRAPPER_VALUE_OPTS.has(opt) ? 1 : 2;
+      }
+    }
+  }
+  return false;
+}
+
+// Does this command line fetch something and run it? (#31, #32, #45)
 function runsFetchedCode(cmd) {
   const c = String(cmd || '');
   // Spellings that fetch and start in one tool, without a pipe to read.
   if (/iex\s*\(\s*(new-object\s+net\.webclient|iwr|irm)|certutil\s+.*-urlcache|bitsadmin\s+\/transfer|mshta\s+http|rundll32\s+.*http|powershell\s+.*-enc(odedcommand)?\s/i.test(c)) return true;
   if (!FETCH_RE.test(c)) return false;
-  return PIPE_TO_INTERPRETER_RE.test(c) || SUBSTITUTION_TO_INTERPRETER_RE.test(c);
+  return PIPE_TO_INTERPRETER_RE.test(c) || SUBSTITUTION_TO_INTERPRETER_RE.test(c) || HERESTRING_FETCH_RE.test(c) || pipeTargetRunsCode(c);
 }
 
 // Does curl or wget send data out instead of just fetching it? (#57)
