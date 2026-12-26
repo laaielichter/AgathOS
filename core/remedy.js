@@ -228,7 +228,7 @@ async function apply(engine, picks, fix, { source = 'user' } = {}) {
     const action = pick.action || step.action;
     if (!step.options.includes(action) || action === 'off') continue;
     let r;
-    try { r = await doAction(engine, step, action); } catch (err) { r = { ok: false, error: String(err && err.message || err) }; }
+    try { r = await doAction(engine, step, action, source === 'auto' ? 'auto' : 'user'); } catch (err) { r = { ok: false, error: String(err && err.message || err) }; }
     const rec = { rid: U.sha256(`${step.id}|${action}|${Date.now()}|${Math.random()}`).slice(0, 12), at: Date.now(), stepId: step.id, cat: step.cat, action, name: step.name, where: step.where, ok: !!r.ok, undo: r.ok ? r.undo || null : null, source, needGuard: !!r.needGuard, error: r.error || null };
     results.push(rec);
     engine.event({ key: rec.ok ? 'fix.applied' : 'fix.failed', sev: rec.ok ? 'calm' : 'watch', watcher: watcherOf(step.cat), params: { fix: action, name: step.name } });
@@ -244,22 +244,22 @@ async function apply(engine, picks, fix, { source = 'user' } = {}) {
 
 const watcherOf = (cat) => ({ agent: 'proc', port: 'net', mcp: 'gate', hidden: 'traps', inject: 'traps', model: 'files', auto: 'proc' }[cat] || 'gate');
 
-async function doAction(engine, step, action) {
+async function doAction(engine, step, action, by = 'user') {
   const t = step.target;
   switch (action) {
     case 'freeze': {
       if (step.paused) return { ok: true, undo: { type: 'resume', id: t.id } };
-      const r = await engine.freezeAgent(t.id, 'fix');
+      const r = await engine.freezeAgent(t.id, by);
       return { ok: r.ok, undo: { type: 'resume', id: t.id } };
     }
     case 'block': {
-      const f = step.paused ? { ok: true } : await engine.freezeAgent(t.id, 'fix');
-      const b = await engine.blockAgent(t.id, true);
+      const f = step.paused ? { ok: true } : await engine.freezeAgent(t.id, by);
+      const b = await engine.blockAgent(t.id, true, by);
       // Without Guard the freeze still counts; the firewall part is reported separately.
       return { ok: f.ok || b.ok, needGuard: !!b.needGuard, undo: { type: 'unblock', id: t.id, blocked: !!b.ok } };
     }
     case 'kill': {
-      const r = await engine.killAgent(t.id);
+      const r = await engine.killAgent(t.id, by);
       return { ok: r.ok, undo: null };
     }
     case 'localOnly': {

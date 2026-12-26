@@ -36,6 +36,8 @@ const DEFAULT_SETTINGS = {
   startWithWindows: true,     // start quietly in the tray (--hidden) when you sign in
   closeToTray: true,
   logDays: 30,
+  flight: true,               // flight recorder: keep per session of an agent which steps, files, tests and warnings there were (core/flight.js)
+  flightDays: 14,             // how long a recording is kept (never longer than the log)
   api: true,                  // local API on 127.0.0.1 for hooks and future apps
   downloadGuard: true,        // check new files in Downloads right away
   updates: true,              // check GitHub Releases for a new version once a day
@@ -46,7 +48,7 @@ const DEFAULT_SETTINGS = {
 
 // A settings file that was edited by hand, or half written, must not break the timers
 // (an interval of 600 hours or more overflows and then fires every millisecond).
-const LIMITS = { pollSeconds: [2, 60], fullScanHours: [1, 168], massDeleteThreshold: [1, 1000], logDays: [1, 365] };
+const LIMITS = { pollSeconds: [2, 60], fullScanHours: [1, 168], massDeleteThreshold: [1, 1000], logDays: [1, 365], flightDays: [1, 365] };
 function sanitize(s) {
   for (const [k, [lo, hi]] of Object.entries(LIMITS)) {
     const n = Number(s[k]);
@@ -54,6 +56,7 @@ function sanitize(s) {
   }
   for (const k of ['roots', 'modelDirs']) s[k] = Array.isArray(s[k]) ? s[k].filter((x) => typeof x === 'string' && x) : [];
   s.powerSave = s.powerSave !== false;
+  s.flight = s.flight !== false;
   s.graphics = s.graphics === 'software' ? 'software' : 'auto';
   s.effects = s.effects === 'full' || s.effects === 'low' ? s.effects : 'auto';
   return s;
@@ -90,6 +93,7 @@ class Store {
     s.boardLive = s.boardLive || {};   // 'agent>board' -> { agent, host, bid, first, last, n }: a program that contacted a message board while Guard watched
     s.copyBase = s.copyBase && typeof s.copyBase === 'object' && s.copyBase.n && typeof s.copyBase.n === 'object' ? s.copyBase : { at: 0, n: {} };   // Copy Guard: in how many places each long text stood at the last full look
     s.cloneLog = Array.isArray(s.cloneLog) ? s.cloneLog.filter((c) => c && typeof c === 'object').slice(-50) : [];   // Copy Guard: agents that started copies of themselves
+    s.flight = s.flight && typeof s.flight === 'object' && !Array.isArray(s.flight) ? s.flight : {};   // flight recorder: recordings a person deleted, so that they are not made again
     s.guardOff = s.guardOff === true;  // Guard is installed but you switched it off (it stays off after a restart)
     s.firstRun = s.firstRun !== false;
     s.updateSlot = Number.isFinite(s.updateSlot) ? s.updateSlot : 0;                      // the last 23:00 (Dutch time) that got its update check
