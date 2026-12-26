@@ -17,6 +17,7 @@ const DEFAULT_SETTINGS = {
   fullScanHours: 6,           // scheduled full scan
   roots: [],                  // project folders to watch (filled on first start)
   modelDirs: [],              // model folders to scan (filled on first start)
+  autoRestore: false,         // make a restore point when an agent starts working in a watched folder (core/restore.js)
   protect: [],                // work limits: folders that agents must stay out of (core/limits.js)
   work: [],                   // work limits: the only folders agents should write in (empty: no such limit)
   limitFreeze: false,         // freeze an agent that goes for something in a protected folder
@@ -61,6 +62,7 @@ function sanitize(s) {
   s.powerSave = s.powerSave !== false;
   s.flight = s.flight !== false;
   s.limitFreeze = s.limitFreeze === true;
+  s.autoRestore = s.autoRestore === true;
   s.graphics = s.graphics === 'software' ? 'software' : 'auto';
   s.effects = s.effects === 'full' || s.effects === 'low' ? s.effects : 'auto';
   return s;

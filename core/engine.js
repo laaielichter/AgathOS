@@ -30,6 +30,7 @@ const boards = require('./boards');
 const copies = require('./copies');
 const { FlightRecorder } = require('./flight');
 const { Limits } = require('./limits');
+const { RestorePoints } = require('./restore');
 
 const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
 const RANK = { calm: 0, watch: 1, alarm: 2 };
@@ -90,6 +91,8 @@ class Engine {
       onAlert: (a) => { this.event(a); if (a.agentId) this.intent.addSignal(a.agentId, { key: a.key, params: a.params, sev: a.sev, points: a.sev === 'alarm' ? 45 : 25 }); },
       onClone: (c) => this.cloneSeen(c),
     });
+    this.restore = new RestorePoints({ dir: path.join(store.dir, 'restore') });
+    this.restoreSeen = new Set();   // sessions that were looked at for a restore point by itself
     this.limits = new Limits(() => this.store.settings);
     this.limitSaid = new Map();     // agent + kind + folder -> when it was reported
     this.limitRefused = [];         // steps that were refused beforehand: the log of the agent names them as well, but they were not done
@@ -102,7 +105,7 @@ class Engine {
     });
     this.transcripts = new Transcripts({
       startedAt: this.startedAt,
-      onStep: (s, x) => { this.flight.step(s, x); if (x.ts >= this.startedAt - 60000) this.limitStep(s.agentId, { tool: x.tool, input: x.input, files: x.files, cwd: s.cwd, action: x.action }); },
+      onStep: (s, x) => { this.flight.step(s, x); if (x.ts >= this.startedAt - 60000) this.restoreAuto(s); if (x.ts >= this.startedAt - 60000) this.limitStep(s.agentId, { tool: x.tool, input: x.input, files: x.files, cwd: s.cwd, action: x.action }); },
       onTest: (s, x) => this.flight.test(s, x),
       onAction: (a) => { this.intent.addAction(a); this.liveAction(a); if (!a.historic) this.maybeJudge(a.agentId); },
     });
@@ -720,7 +723,9 @@ class Engine {
 
   flightView(id) {
     const f = this.flight.view(String(id), this.store.events);
-    return f ? { ...f, agent: this.agentName(f.agentId) } : null;
+    if (!f) return null;
+    const near = f.path ? this.restore.near(f.path, f.start) : null;
+    return { ...f, agent: this.agentName(f.agentId), restore: near ? { id: near.id, at: near.at, before: near.at <= f.start + 60000 } : null };
   }
 
   // The recorder was switched on or off in Settings.
@@ -791,6 +796,60 @@ class Engine {
   limitIdeas() {
     const have = new Set([...this.store.settings.protect, ...this.store.settings.work].map((d) => d.toLowerCase()));
     return ['Documents', 'Pictures', 'Videos', 'Movies', 'Desktop'].map((n) => path.join(U.HOME, n)).filter((d) => !have.has(d.toLowerCase()) && U.exists(d));
+  }
+
+  // ---------- restore points ----------
+  // An agent started working in a watched folder: a point by itself, when the person switched that on. It is made right after the first
+  // step was read, so the very first change may already be in it. Not more often than once an hour for a folder.
+  restoreAuto(s) {
+    if (!this.store.settings.autoRestore || !s.cwd || this.restoreSeen.has(s.id)) return;
+    this.restoreSeen.add(s.id);
+    if (this.restoreSeen.size > 1000) this.restoreSeen.clear();
+    const at = path.resolve(s.cwd);
+    const watched = this.store.settings.roots.some((r) => at.toLowerCase().startsWith(path.resolve(r).toLowerCase() + path.sep));
+    if (!watched || this.restore.refuse(at)) return;
+    if (this.restore.list().some((p) => p.folder.toLowerCase() === at.toLowerCase() && Date.now() - p.at < 3600000)) return;
+    this.restoreMake(at, 'session').catch(() => {});
+  }
+
+  async restoreMake(folder, why = 'user') {
+    const r = await this.restore.create(folder, why);
+    if (r.ok) this.event({ key: 'restore.made', sev: 'calm', watcher: 'files', params: { dir: U.shortPath(path.resolve(folder)), n: r.n } }, true);
+    else if (why === 'session' && r.error !== 'busy') this.event({ key: 'restore.failed', sev: 'watch', watcher: 'files', params: { dir: U.shortPath(path.resolve(folder)) } });
+    this.changed();
+    return r;
+  }
+
+  // Folders to offer: the work folders, the folders of recent sessions, and the ones that have a point.
+  restoreList() {
+    const dirs = [...this.store.settings.work, ...this.flight.list().map((f) => f.path), ...this.restore.list().map((p) => p.folder)].filter(Boolean);
+    const seen = new Set();
+    const folders = dirs.map((d) => path.resolve(d)).filter((d) => { const k = d.toLowerCase(); if (seen.has(k) || this.restore.refuse(d)) return false; seen.add(k); return true; }).slice(0, 12);
+    return { points: this.restore.list().map((p) => ({ ...p, short: U.shortPath(p.folder) })), folders: folders.map((d) => ({ path: d, short: U.shortPath(d) })), busy: this.restore.busy ? { ...this.restore.busy } : null };
+  }
+
+  async restoreCompare(id) {
+    const r = await this.restore.compare(String(id));
+    const cut = (l) => (l || []).slice(0, 1000);
+    return r.ok ? { ...r, folder: U.shortPath(r.folder), changed: cut(r.changed), gone: cut(r.gone), added: cut(r.added), missed: cut(r.missed), n: { changed: r.changed.length, gone: r.gone.length, added: r.added.length } } : r;
+  }
+
+  // An agent that is at work in the folder would write over what is put back.
+  restoreInUse(folder) {
+    const at = path.resolve(folder).toLowerCase();
+    const f = this.flight.list().find((x) => x.live && x.path && Date.now() - x.last < 5 * 60000 && !this.paused.has(x.agentId) && (path.resolve(x.path).toLowerCase() + path.sep).startsWith(at + path.sep));
+    return f ? this.agentName(f.agentId) : '';
+  }
+
+  async restoreApply(id, names) {
+    const p = this.restore.read(String(id));
+    if (!p.id) return { ok: false, error: 'gone' };
+    const agent = this.restoreInUse(p.folder);
+    if (agent) return { ok: false, error: 'agent', agent };
+    const r = await this.restore.restore(p.id, Array.isArray(names) ? names.map(String) : undefined);
+    if (r.n || r.failed && r.failed.length) this.event({ key: r.ok ? 'restore.done' : 'restore.partly', sev: r.ok ? 'calm' : 'watch', watcher: 'files', params: { dir: U.shortPath(p.folder), n: r.n || 0, ...(r.ok ? {} : { m: r.failed.length }) } });
+    this.changed();
+    return r;
   }
 
   // A step of an agent for the live log: what it did, in the words of the audit log.

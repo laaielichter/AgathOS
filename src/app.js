@@ -4,7 +4,7 @@
   const A = window.agathos;
   const $ = (id) => document.getElementById(id);
   const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
-  const VIEWS = ['overview', 'live', 'agents', 'ai', 'mcp', 'files', 'models', 'network', 'check', 'limits', 'flight', 'log', 'settings'];
+  const VIEWS = ['overview', 'live', 'agents', 'ai', 'mcp', 'files', 'models', 'network', 'check', 'limits', 'flight', 'restore', 'log', 'settings'];
   const RANK = { calm: 0, watch: 1, alarm: 2 };
 
   let snap = null;
@@ -17,7 +17,7 @@
   let mode = 'advanced';          // advanced (default) | simple
   let welcomed = true;
   let fresh = false;              // a scan just finished with findings: the fix panel pulses once
-  const SIMPLE_VIEWS = ['overview', 'agents', 'ai', 'check', 'limits', 'flight', 'log', 'settings'];
+  const SIMPLE_VIEWS = ['overview', 'agents', 'ai', 'check', 'limits', 'flight', 'restore', 'log', 'settings'];
   let lastBeat = 0;
   const seenEvents = new Set();
   let firstEvents = true;
@@ -401,7 +401,7 @@
         h('div', { class: 'event-who', text: [t(`w.${e.watcher}.name`), agent ? agent.name : null].filter(Boolean).join(' · ') }),
         actions.length ? h('div', { class: 'event-actions' }, actions.map((a) => h('button', { class: `btn-small ${a.cls || ''}`, type: 'button', text: a.label, onclick: a.fn }))) : null));
   }
-  const QUIET = new Set(['app.started', 'agent.stopped', 'flight.saved', 'flight.deleted']);
+  const QUIET = new Set(['app.started', 'agent.stopped', 'flight.saved', 'flight.deleted', 'restore.made']);
   function renderEvents() {
     $('eventsTitle').textContent = t('events.title');
     const list = snap ? snap.events.filter((e) => !QUIET.has(e.key)).slice(0, 10) : [];
@@ -1314,11 +1314,12 @@
   }
   function flightBack(f) {
     const g = f.git;
+    const rp = f.restore ? h('p', null, h('span', { text: t(f.restore.before ? 'fl.restoreBefore' : 'fl.restoreAfter', { t: `${day(f.restore.at)} ${clock(f.restore.at)}` }) + ' ' }), btn(t('rp.look'), () => { show('restore'); openPoint(f.restore.id); })) : null;
     const cmd = g && g.commit ? `git diff ${g.commit.slice(0, 12)}` : '';
-    return h('section', { class: 'set-group fl-group' },
+    return h('section', { class: 'set-group fl-group' }, rp,
       g && g.commit ? [h('p', { text: t('fl.git', { c: g.commit.slice(0, 7), b: g.branch || '-' }) }), h('p', { class: 'set-note', text: t('fl.gitHow') }),
         h('div', { class: 'fl-cmd' }, h('code', { class: 'code', dir: 'ltr', text: cmd }), btn(t('fl.copy'), () => copyOut(cmd))), h('p', { class: 'set-note', text: t('fl.gitWarn') })]
-        : h('p', { text: t('fl.noGit') }),
+        : rp ? null : h('p', { text: t('fl.noGit') }),
       f.agentId === 'claude-code' ? h('p', { text: t('fl.rewind') }) : null);
   }
   function drawFlightOne(body, f) {
@@ -1334,6 +1335,72 @@
         flightFacts(f, warnings, f.events.length - warnings), flightNotes(f)),
       h('div', { class: 'tabs fl-tabs', role: 'tablist' }, tabs.map(([id]) => h('button', { class: `tab${fl.tab === id ? ' is-active' : ''}`, type: 'button', role: 'tab', 'aria-selected': fl.tab === id ? 'true' : 'false', onclick: () => { fl.tab = id; drawFlight(); } }, h('span', { text: t('fl.tab.' + id) }), id === 'files' ? h('span', { class: 'n', text: String(f.files.length) }) : null))),
       tabs.find(([id]) => id === fl.tab)[1](f));
+  }
+
+  // ---------- restore points: a copy of a project folder to go back to ----------
+  const rps = { list: null, id: null, diff: null, at: 0, busy: false, making: false };
+  async function loadRestore(force) {
+    if (!A.restoreList || rps.busy || (!force && Date.now() - rps.at < 3000)) return;
+    rps.busy = true;
+    try { const l = await A.restoreList(); if (l && l.points) rps.list = l; } catch (_) { /* the next round tries again */ }
+    rps.at = Date.now();
+    rps.busy = false;
+    if (view === 'restore') drawRestore();
+  }
+  function renderRestore() { drawRestore(); loadRestore(); }
+  const RP_ERR = ['wide', 'big', 'space', 'busy', 'gone', 'some'];
+  const rpError = (r) => (r.error === 'agent' ? t('rp.err.agent', { agent: r.agent }) : t('rp.err.' + (RP_ERR.includes(r.error) ? r.error : 'failed')));
+  async function makePoint(folder) {
+    if (rps.making) return;
+    rps.making = true; drawRestore();
+    const r = await A.restoreMake(folder);
+    rps.making = false;
+    if (r && r.ok) toast(t('rp.made', { n: r.n })); else if (r && !r.cancelled) modal(t('rp.make'), rpError(r));
+    loadRestore(true); drawRestore();
+  }
+  async function openPoint(id) {
+    rps.id = id; rps.diff = null; $('main').scrollTop = 0; drawRestore();
+    const d = await A.restoreCompare(id);
+    if (rps.id !== id) return;
+    if (!d || !d.ok) { rps.id = null; modal(t('nav.restore'), rpError(d || {})); }
+    rps.diff = d && d.ok ? d : null;
+    drawRestore();
+  }
+  async function putBack(id, names) {
+    const r = await A.restoreApply(id, names);
+    if (!r || r.cancelled) return;
+    if (r.ok) toast(t('rp.done', { n: r.n })); else modal(t('rp.put'), rpError(r) + (r.failed && r.failed.length ? `\n${r.failed.slice(0, 10).join('\n')}` : ''));
+    loadRestore(true); openPoint(id);
+  }
+  const mb = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`);
+  function drawRestore() {
+    const body = $('restoreBody');
+    if (rps.id) { drawPoint(body); return; }
+    const l = rps.list || { points: [], folders: [] };
+    const s = (snap && snap.settings) || {};
+    fill(body,
+      h('section', { class: 'set-group fl-group' }, h('h2', { text: t('rp.make') }), h('p', { class: 'set-note', text: t('rp.makeDesc') }),
+        rps.making || l.busy ? h('p', { class: 'fl-live', role: 'status', text: t('rp.working') })
+          : h('div', { class: 'row-actions' }, l.folders.map((f) => btn(f.short, () => makePoint(f.path))), btn(t('rp.choose'), () => makePoint(), 'fix')),
+        setRow(t('rp.auto'), sw(s.autoRestore === true, () => save({ autoRestore: s.autoRestore !== true })), t('rp.autoDesc'))),
+      l.points.length ? h('ul', { class: 'rows' }, l.points.map((p) => h('li', { class: 'row fl-row' }, h('span', { class: 'dot calm' }),
+        h('div', null, h('div', { class: 'row-name', text: `${day(p.at)} ${clock(p.at)}` }), h('div', { class: 'row-where', text: t('rp.why.' + (['user', 'session', 'before'].includes(p.why) ? p.why : 'user')) })),
+        h('div', null, h('div', { class: 'fl-task', text: p.short }), h('div', { class: 'fl-facts' }, h('span', { text: `${t('rp.files', { n: p.n })} · ${mb(p.bytes)}` }), p.missed ? h('span', { class: 'watch', text: t('rp.missed', { n: p.missed }) }) : null)),
+        h('div', { class: 'fl-side' }, btn(t('rp.look'), () => openPoint(p.id)))))) : rps.list ? h('div', { class: 'live-empty', text: t('rp.none') }) : null);
+  }
+  function drawPoint(body) {
+    const d = rps.diff;
+    const back = btn(t('rp.back'), () => { rps.id = null; rps.diff = null; drawRestore(); });
+    if (!d) { fill(body, h('div', { class: 'row-actions fl-top' }, back), h('p', { class: 'row-where', role: 'status', text: t('rp.comparing') })); return; }
+    const todo = d.n.changed + d.n.gone;
+    const files = (key, list, n, put, note) => (list.length ? h('section', { class: 'set-group fl-group' }, h('h2', { text: `${t(key)} (${n})` }), note ? h('p', { class: 'set-note', text: note }) : null,
+      h('ul', { class: 'fl-files rp-files' }, list.slice(0, 500).map((f) => h('li', null, h('span', { class: 'fl-path', text: f }), put ? btn(t('rp.put'), () => putBack(rps.id, [f])) : null)))) : null);
+    fill(body,
+      h('div', { class: 'row-actions fl-top' }, back, todo ? btn(t('rp.putAll', { n: todo }), () => putBack(rps.id), 'fix') : null,
+        btn(t('rp.delete'), async () => { const r = await A.restoreDelete(rps.id); if (r && r.ok) { toast(t('fl.deleted')); rps.id = null; rps.diff = null; loadRestore(true); drawRestore(); } }, 'danger')),
+      h('article', { class: 'card fl-card' }, h('h2', { class: 'card-name', text: `${day(d.at)} ${clock(d.at)}` }), h('p', { class: 'fl-task', text: d.folder }), todo ? h('p', { class: 'fl-note', text: t('rp.safe') }) : h('p', { text: t('rp.same') }),
+        d.missed && d.missed.length ? h('p', { class: 'fl-note', text: `${t('rp.missed', { n: d.missed.length })}: ${d.missed.slice(0, 5).join(', ')}` }) : null),
+      h('div', { class: 'rp-lists' }, files('fl.op.gone', d.gone, d.n.gone, true), files('fl.op.changed', d.changed, d.n.changed, true), files('rp.added', d.added, d.n.added, false, t('rp.addedNote'))));
   }
 
   // ---------- settings ----------
@@ -1880,6 +1947,7 @@
     if (view === 'network') renderNetwork();
     if (view === 'limits') renderLimits();
     if (view === 'flight') renderFlight();
+    if (view === 'restore') renderRestore();
     if (view === 'log') renderLog();
     if (view === 'check') renderCheck();
     renderUpdate();

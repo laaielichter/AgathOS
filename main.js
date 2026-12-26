@@ -617,6 +617,24 @@ function wireIpc() {
   h('openMain', (view) => { showWindow(typeof view === 'string' ? view : undefined); return true; });
   h('closeMini', () => { if (mini) mini.hide(); return true; });
   h('verifyLog', () => store.verify());
+  // Restore points. A folder is one that AgathOS offered, or one that a person picks in the window of the system.
+  h('restoreList', () => engine.restoreList());
+  h('restoreMake', async (folder) => {
+    if (typeof folder === 'string') return engine.restoreList().folders.some((f) => f.path === folder) ? engine.restoreMake(folder) : { ok: false, error: 'gone' };
+    const r = await dialog.showOpenDialog(parentWin(), { properties: ['openDirectory'] });
+    return r.canceled || !r.filePaths[0] ? { ok: false, cancelled: true } : engine.restoreMake(r.filePaths[0]);
+  });
+  h('restoreCompare', (id) => engine.restoreCompare(String(id)));
+  h('restoreApply', async (id, names) => {
+    const p = engine.restore.read(String(id));
+    if (!p.id) return { ok: false, error: 'gone' };
+    const r = await dialog.showMessageBox(parentWin(), { type: 'warning', buttons: [tt('rp.put'), tt('cancel')], defaultId: 1, cancelId: 1, message: tt('confirm.restore', { dir: p.folder }) });
+    return r.response === 0 ? engine.restoreApply(p.id, Array.isArray(names) ? names.slice(0, 20000) : undefined) : { ok: false, cancelled: true };
+  });
+  h('restoreDelete', async (id) => {
+    const r = await dialog.showMessageBox(parentWin(), { type: 'warning', buttons: [tt('rp.delete'), tt('cancel')], defaultId: 1, cancelId: 1, message: tt('confirm.rpDelete') });
+    return r.response === 0 ? { ok: engine.restore.remove(String(id)) } : { ok: false, cancelled: true };
+  });
   // Flight recorder. Looking and deleting are for a person in this window; there is no way to a recording from the local API.
   h('flights', () => engine.flightList());
   h('flight', (id) => engine.flightView(String(id)));
