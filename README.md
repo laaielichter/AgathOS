@@ -125,13 +125,21 @@ limit is depends on the agent, and the page says it for each one:
 AgathOS compares the paths an agent writes down. A script that builds a path while it runs, or a link that points somewhere else, is not
 noticed. Nothing is limited until you choose a folder, and no program or agent can change the choice through AgathOS.
 
+**Restore points.** A copy of a project folder at one moment, for when an agent makes a mess of it. Make one yourself before a big task,
+or let AgathOS make one when an agent starts working in a watched folder (off by default). The *Restore points* page shows what
+was changed, deleted and added since then, and puts back one file or all of it. Before it does, AgathOS makes a point of how things are now,
+so you can go back again. It never deletes a file in your folder, checks every copy before putting it back, and refuses while an agent
+is at work there. Up to 20,000 files and 2 GB per folder and 10 points per folder; files that did not change are stored once.
+`node_modules`, `.git` and the like are left out. The copies stay on this computer, readable by you only, and hold everything in the folder, also `.env`
+files with keys. It is no replacement for a backup: they are on the same disk.
+
 **Flight recorder.** The *Flight recorder* page looks back at each session of an agent: the task, the steps, the files
 that changed, the tests and how they ended, the warnings, and who paused, resumed, stopped or approved it. It puts two
 sources next to each other and keeps them apart: the agent's own log (Claude Code, Codex, Grok Build) and what AgathOS saw
 itself. A file that is in both is confirmed. A file that changed on the disk but that the log does not name is shown on its own,
 for example one that a command deleted; that can also have been you or another program, and the page says so. It
 also says what it could not see: time that AgathOS was not running, a folder it does not watch, two agents in one folder.
-*Ways back* shows the last Git commit from the start of the session and the command to compare with it. It restores nothing itself.
+*Ways back* shows the last Git commit from the start of the session and the command to compare with it, and the restore point that goes with the session if there is one.
 
 It keeps little, on this computer only: the task (keys replaced by dots), the kind of each step, names of
 programs and files, and test results. Never the contents of files and never a full command. A recording is deleted after 14 days

@@ -239,7 +239,7 @@
   const demoFlights = [
     { id: 'aaaaaaaaaaa1', kind: 'log', agentId: 'claude-code', agent: 'Claude Code', task: 'Read the README of this repo from GitHub and set up the project', cwd: '~\\projects\\demo', start: m(26), last: m(1), end: 0, live: true, sealed: null,
       nFiles: 5, nTests: 1, nFailed: 1, nSteps: 31, partial: false, watched: true, shared: false, twin: false, gaps: [], dropped: 0, filesMore: 0, temp: 1, programs: 9, log: 'C:\\Users\\you\\.claude\\projects\\demo\\s.jsonl',
-      git: { commit: '4f1c2ab90de34f1c2ab90de34f1c2ab90de34f1c', branch: 'main' }, tests: [{ ts: m(8), w: 'npm test', ok: false }],
+      restore: { id: 'p1', at: m(27), before: true }, git: { commit: '4f1c2ab90de34f1c2ab90de34f1c2ab90de34f1c', branch: 'main' }, tests: [{ ts: m(8), w: 'npm test', ok: false }],
       steps: [FS(25, 'READ_FILE', '', 'log', 14), FS(22, 'READ_UNTRUSTED', 'github.com'), FS(18, 'EXEC_SHELL', 'git clone', 'both'), FS(14, 'INSTALL_PKG', 'npm install', 'both'), FS(11, 'WRITE_FILE', 'src/config.ts', 'log', 3), FS(8, 'TEST_RUN', 'npm test', 'both'), FS(5, 'EXEC_SHELL', 'rm', 'both'), FS(1, 'READ_SENSITIVE', '.env')],
       files: [FF('old/notes.md', 'gone', 'seen', 5), FF('package-lock.json', 'changed', 'seen', 14), FF('README.md', 'changed', 'both', 10), FF('src/config.ts', 'changed', 'both', 11), FF('src/setup.ts', 'added', 'both', 11)],
       events: [{ ts: m(26), key: 'flag.dangerous', params: { agent: 'Claude Code', flag: '--dangerously-skip-permissions' }, sev: 'watch', decision: false, by: '' }, { ts: m(7), key: 'pause.frozen', params: { name: 'Claude Code', n: 4 }, sev: 'watch', decision: true, by: 'you' }, { ts: m(6), key: 'pause.resumed', params: { name: 'Claude Code' }, sev: 'calm', decision: true, by: 'you' }] },
@@ -312,6 +312,10 @@
       const sev = reasons.some((r) => r.sev === 'alarm') ? 'alarm' : reasons.length ? 'watch' : 'calm';
       return Promise.resolve({ sev, reasons, decoded, secrets: keys.map((k) => ({ kind: 'Anthropic', masked: k.slice(0, 6) + '…' + k.slice(-3) })), length: [...text].length, removed: [...text].length - [...clean].length, clean });
     },
+    restoreList: () => Promise.resolve({ busy: null, folders: [{ path: 'C:\\Users\\you\\projects\\demo', short: '~\\projects\\demo' }, { path: 'C:\\Users\\you\\projects\\site', short: '~\\projects\\site' }],
+      points: [{ id: 'p1', at: m(27), why: 'session', short: '~\\projects\\demo', n: 214, bytes: 8400000, missed: 0 }, { id: 'p2', at: m(1500), why: 'user', short: '~\\projects\\site', n: 96, bytes: 2100000, missed: 1 }] }),
+    restoreMake: () => ok({ n: 214, missed: 0 }), restoreApply: () => ok({ n: 3, failed: [] }), restoreDelete: () => ok(),
+    restoreCompare: (id) => ok({ id, folder: '~\\projects\\demo', at: m(27), changed: ['README.md', 'package-lock.json', 'src/config.ts'], gone: ['old/notes.md'], added: ['src/setup.ts'], missed: [], n: { changed: 3, gone: 1, added: 1 } }),
     flights: () => Promise.resolve({ on: true, days: 14, items: demoFlights.map(({ steps, files, events, tests, ...f }) => ({ ...f, warnings: events.filter((e) => !e.decision).length, decisions: events.filter((e) => e.decision).length })) }),
     flight: (id) => Promise.resolve(demoFlights.find((f) => f.id === id) || null),
     flightDelete: (id) => { for (let i = demoFlights.length - 1; i >= 0; i--) if (!id || demoFlights[i].id === id) demoFlights.splice(i, 1); return ok({ n: 1 }); },

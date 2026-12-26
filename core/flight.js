@@ -489,7 +489,7 @@ class FlightRecorder {
     for (const f of this.open.values()) this.index.set(f.id, this.summary(f));
     return [...this.index.values()].sort((a, b) => b.last - a.last).map((s) => {
       const near = around(s, events);
-      return { ...s, cwd: U.shortPath(s.cwd), live: this.open.has(s.id) && !s.end, warnings: near.filter((e) => !e.decision).length, decisions: near.filter((e) => e.decision).length };
+      return { ...s, path: s.cwd, cwd: U.shortPath(s.cwd), live: this.open.has(s.id) && !s.end, warnings: near.filter((e) => !e.decision).length, decisions: near.filter((e) => e.decision).length };
     });
   }
 
@@ -505,7 +505,7 @@ class FlightRecorder {
     const files = Object.values(f.files).map((r) => ({ path: r.p, op: r.s || 'changed', src: r.l && r.s ? 'both' : r.l ? 'log' : 'seen', n: r.l, first: r.t, last: r.e }))
       .sort((a, b) => a.path.localeCompare(b.path));
     return {
-      ...this.summary(f), cwd: U.shortPath(f.cwd), live: this.open.has(id) && !f.end, sealed, partial: f.partial, watched: f.watched, shared: f.shared,
+      ...this.summary(f), path: f.cwd, cwd: U.shortPath(f.cwd), live: this.open.has(id) && !f.end, sealed, partial: f.partial, watched: f.watched, shared: f.shared,
       twin: [...this.index.values()].some((o) => o.id !== id && o.agentId === f.agentId && o.start < (f.end || Infinity) && (o.end || Infinity) > f.start),
       gaps: f.gaps.filter((g) => !f.end || g[0] < f.end), dropped: f.dropped,
       filesMore: f.filesMore, temp: f.temp, programs: f.programs, git: f.git, log: f.log, counts: f.counts, tests: f.tests, files,
