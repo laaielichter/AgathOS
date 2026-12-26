@@ -312,6 +312,12 @@
       const sev = reasons.some((r) => r.sev === 'alarm') ? 'alarm' : reasons.length ? 'watch' : 'calm';
       return Promise.resolve({ sev, reasons, decoded, secrets: keys.map((k) => ({ kind: 'Anthropic', masked: k.slice(0, 6) + '…' + k.slice(-3) })), length: [...text].length, removed: [...text].length - [...clean].length, clean });
     },
+    passport: (id) => { const a = snap.agents.find((x) => x.id === id); const L = (i, how, value) => ({ id: i, how, value }); const r = a.running[0];
+      return Promise.resolve({ id, name: a.name, days: 14, sections: {
+        privacy: [L('where', 'known', a.kind === 'server' ? 'local' : a.id === 'cline' ? 'choice' : 'cloud'), L('goes', 'known', a.kind === 'server' ? 'local' : 'cloud'), ...(r ? [L('private', 'seen', 2), L('sent', 'seen', 0)] : []), L('keeps', 'none')],
+        id: [L('maker', a.id === 'claude-code' ? 'known' : 'none', a.id === 'claude-code' ? 'Anthropic' : undefined), L('version', a.version ? 'seen' : 'none', a.version), L('program', r ? 'seen' : 'none', r && r.exe), L('signer', r && r.signer ? 'seen' : 'none', r && r.signer && r.signer.signer)],
+        rights: [L(r && r.flags.length ? 'free' : 'noFree', 'seen', r && r.flags.join(', ')), L('mcp', 'seen', 'github'), L('limit', 'seen', (snap.limits.cover.find((c) => c.id === id) || { cover: 'none' }).cover)],
+        did: r ? [L('sessions', 'seen', 6), L('files', 'seen', 41), L('last', 'seen', m(1))] : [] } }); },
     restoreList: () => Promise.resolve({ busy: null, folders: [{ path: 'C:\\Users\\you\\projects\\demo', short: '~\\projects\\demo' }, { path: 'C:\\Users\\you\\projects\\site', short: '~\\projects\\site' }],
       points: [{ id: 'p1', at: m(27), why: 'session', short: '~\\projects\\demo', n: 214, bytes: 8400000, missed: 0 }, { id: 'p2', at: m(1500), why: 'user', short: '~\\projects\\site', n: 96, bytes: 2100000, missed: 1 }] }),
     restoreMake: () => ok({ n: 214, missed: 0 }), restoreApply: () => ok({ n: 3, failed: [] }), restoreDelete: () => ok(),

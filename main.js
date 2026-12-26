@@ -618,6 +618,7 @@ function wireIpc() {
   h('closeMini', () => { if (mini) mini.hide(); return true; });
   h('verifyLog', () => store.verify());
   // Restore points. A folder is one that AgathOS offered, or one that a person picks in the window of the system.
+  h('passport', (id) => engine.passport(String(id)));
   h('restoreList', () => engine.restoreList());
   h('restoreMake', async (folder) => {
     if (typeof folder === 'string') return engine.restoreList().folders.some((f) => f.path === folder) ? engine.restoreMake(folder) : { ok: false, error: 'gone' };

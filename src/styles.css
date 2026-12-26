@@ -581,3 +581,12 @@ dialog.modal { position: fixed; }
 /* ---------- restore points ---------- */
 .rp-lists { margin-top: 18px; }
 .fl-files.rp-files li { grid-template-columns: 1fr auto; align-items: center; }
+
+/* ---------- passport ---------- */
+.ps h3 { font-family: var(--serif); font-weight: 400; font-size: 18px; margin: 18px 0 4px; }
+.ps dl { margin: 0; }
+.ps-row { display: grid; grid-template-columns: minmax(130px, 190px) 1fr auto; gap: 14px; align-items: start; padding: 8px 0; border-top: 1px solid var(--line); }
+.ps-row dt { color: var(--dim); }
+.ps-row dd { margin: 0; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.chip.ps-seen { color: var(--calm); border-color: color-mix(in srgb, var(--calm) 50%, transparent); }
+@media (max-width: 760px) { .ps-row { grid-template-columns: 1fr auto; } .ps-row dd { grid-column: 1 / -1; grid-row: 2; } }

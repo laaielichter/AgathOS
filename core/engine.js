@@ -29,7 +29,8 @@ const links = require('./links');
 const boards = require('./boards');
 const copies = require('./copies');
 const { FlightRecorder } = require('./flight');
-const { Limits } = require('./limits');
+const { Limits, whole } = require('./limits');
+const passport = require('./passport');
 const { RestorePoints } = require('./restore');
 
 const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
@@ -94,6 +95,7 @@ class Engine {
     this.restore = new RestorePoints({ dir: path.join(store.dir, 'restore') });
     this.restoreSeen = new Set();   // sessions that were looked at for a restore point by itself
     this.limits = new Limits(() => this.store.settings);
+    this.edits = new Map();         // file -> { session, agent, ts }: who changed it last, for two agents in one file
     this.limitSaid = new Map();     // agent + kind + folder -> when it was reported
     this.limitRefused = [];         // steps that were refused beforehand: the log of the agent names them as well, but they were not done
     this.flight = new FlightRecorder({
@@ -105,7 +107,7 @@ class Engine {
     });
     this.transcripts = new Transcripts({
       startedAt: this.startedAt,
-      onStep: (s, x) => { this.flight.step(s, x); if (x.ts >= this.startedAt - 60000) this.restoreAuto(s); if (x.ts >= this.startedAt - 60000) this.limitStep(s.agentId, { tool: x.tool, input: x.input, files: x.files, cwd: s.cwd, action: x.action }); },
+      onStep: (s, x) => { this.flight.step(s, x); if (x.ts >= this.startedAt - 60000) { this.restoreAuto(s); this.editStep(s, x); } if (x.ts >= this.startedAt - 60000) this.limitStep(s.agentId, { tool: x.tool, input: x.input, files: x.files, cwd: s.cwd, action: x.action }); },
       onTest: (s, x) => this.flight.test(s, x),
       onAction: (a) => { this.intent.addAction(a); this.liveAction(a); if (!a.historic) this.maybeJudge(a.agentId); },
     });
@@ -796,6 +798,34 @@ class Engine {
   limitIdeas() {
     const have = new Set([...this.store.settings.protect, ...this.store.settings.work].map((d) => d.toLowerCase()));
     return ['Documents', 'Pictures', 'Videos', 'Movies', 'Desktop'].map((n) => path.join(U.HOME, n)).filter((d) => !have.has(d.toLowerCase()) && U.exists(d));
+  }
+
+  // ---------- two agents, one file ----------
+  // Two sessions that change the same file within a quarter of an hour: the last one may have written over the work of the first.
+  editStep(s, x) {
+    const session = s.parentFile || s.file || s.id;             // a helper agent belongs to the session that started it
+    for (const f of (x.files || []).slice(0, 100)) {
+      const k = whole(f, s.cwd);
+      if (!k) continue;
+      const was = this.edits.get(k);
+      this.edits.delete(k);
+      this.edits.set(k, { session, agentId: s.agentId, ts: x.ts, said: was && was.session !== session ? x.ts : was ? was.said : 0 });
+      if (this.edits.size > 5000) this.edits.delete(this.edits.keys().next().value);
+      if (!was || was.session === session || x.ts - was.ts > 15 * 60000 || (was.said && x.ts - was.said < 30 * 60000)) continue;
+      const a = this.agentName(was.agentId);
+      const b = this.agentName(s.agentId);
+      this.event({ key: 'edit.twice', sev: 'watch', watcher: 'files', params: { a, b: a === b ? `${b} (2)` : b, file: U.shortPath(path.isAbsolute(f) ? f : path.join(s.cwd || '', f)) }, agentId: s.agentId });
+    }
+  }
+
+  // ---------- passport ----------
+  // Who made this agent, what it may do, what it did here and where your words go. For the window.
+  passport(id) {
+    const agent = this.agentsView().find((a) => a.id === String(id));
+    if (!agent) return null;
+    const cover = this.limitCover().find((c) => c.id === agent.id);
+    const flights = this.flight.list().filter((f) => f.agentId === agent.id);
+    return passport.build(agent, { mcp: this.inventory.mcp, links: this.inventory.links, cover: cover ? cover.cover : 'none', flights, days: this.flightList().days });
   }
 
   // ---------- restore points ----------
