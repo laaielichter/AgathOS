@@ -132,7 +132,7 @@ class Transcripts {
       const i = input || {};
       const shell = isShellTool(tool);
       const one = !shell && WRITES.has(action) ? i.file_path || i.notebook_path || i.path : '';
-      this.onStep(s, { ts, tool, action, detail, shell, files: files && files.length ? files : one ? [String(one)] : [], edit: /edit|replace|patch/i.test(String(tool)) });
+      this.onStep(s, { ts, tool, action, detail, shell, input: i, files: files && files.length ? files : one ? [String(one)] : [], edit: /edit|replace|patch/i.test(String(tool)) });
     }
     s.tools.push({ ts, tool, action, detail });
     if (s.tools.length > 400) s.tools.shift();

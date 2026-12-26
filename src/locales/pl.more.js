@@ -800,6 +800,30 @@
     "ctl.help": "Program może mieć większe uprawnienia niż AgathOS. Zamknij go samodzielnie lub zakończ w menedżerze zadań systemu.",
     "ctl.allPartial": "Procesy, których nie udało się zamrozić i nadal działają: {n}.",
     "ctl.allFrozen": "Nadal zamrożone procesy: {n}. Spróbuj ponownie na stronie Agenci.",
+
+    // work limits
+    "nav.limits": "Granice pracy",
+    "lim.sub": "Wybierz, gdzie agenci mogą pracować i których folderów mają nie ruszać.",
+    "lim.protect": "Chronione foldery",
+    "lim.protectDesc": "Agenci nie mają tu czego szukać, nawet do czytania. Na przykład twoje dokumenty i zdjęcia.",
+    "lim.work": "Foldery robocze",
+    "lim.workDesc": "Wybierz jeden lub więcej, a agenci powinni pisać tylko tutaj. Zostaw puste, by nie było limitu. Folder roboczy wewnątrz chronionego pozostaje dozwolony.",
+    "lim.none": "Jeszcze nie wybrano.",
+    "lim.freeze": "Zamroź agenta",
+    "lim.freezeDesc": "Gdy próbuje coś zmienić w chronionym folderze. Potem ty decydujesz, czy może kontynuować.",
+    "lim.cover": "Co to daje przy każdym agencie",
+    "lim.coverDesc": "Granica jest tak silna, jak to, co agent pokazuje AgathOS. Skrypt, który ukrywa ścieżkę, nie zostanie zauważony.",
+    "lim.c.before": "Odmowa z góry",
+    "lim.c.after": "Ostrzeżenie po fakcie",
+    "lim.c.none": "Niewidoczne",
+    "lim.d.before": "Pyta AgathOS przed każdym krokiem. Krok w chronionym folderze jest odrzucany.",
+    "lim.d.after": "AgathOS widzi jego kroki chwilę później. Może ostrzec i zamrozić, ale nie zapobiec.",
+    "lim.d.none": "Działa w innym programie lub na innym komputerze. AgathOS nie widzi jego kroków.",
+    "lim.plugin": "Claude Code można odmówić z góry: zainstaluj wtyczkę AgathOS i daj jej klucz (Ustawienia, dostęp agentów).",
+    "limit.write": "{agent} chciał coś zmienić w chronionym folderze {dir}",
+    "limit.read": "{agent} chciał zajrzeć do chronionego folderu {dir}",
+    "limit.outside": "{agent} chciał pisać poza twoimi folderami roboczymi: {dir}",
+    "limit.refused": "Odmówiono {agent}: {dir} jest chroniony",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.pl, d);

@@ -42,6 +42,7 @@
       { id: 'ollama', name: 'Ollama', kind: 'server', version: '0.12.3', dirs: ['~\\.ollama'], state: 'calm', score: 0, paused: false, learned: false, running: [], labels: {}, prediction: null, task: '', reasons: [], actions: [], domains: [] },
       { id: 'cline', name: 'Cline', kind: 'extension', version: null, dirs: ['%APPDATA%\\Code\\User\\globalStorage\\saoudrizwan.claude-dev'], state: 'calm', score: 0, paused: false, learned: false, running: [], labels: {}, prediction: null, task: '', reasons: [], actions: [], domains: [] },
     ],
+    limits: { ideas: ['C:\\Users\\you\\Desktop'], cover: [{ id: 'claude-code', name: 'Claude Code', cover: 'before', at: m(3) }, { id: 'cline', name: 'Cline', cover: 'none', at: 0 }, { id: 'codex', name: 'Codex CLI', cover: 'after', at: 0 }, { id: 'grok', name: 'Grok Build', cover: 'after', at: 0 }] },
     mcp: [
       { id: 'm1', name: 'mail', app: 'Cline', transport: 'stdio', command: 'npx', args: ['-y', 'postmark-mcp'], state: 'alarm', approved: false, file: '', reasons: [R('mcp.malicious', { pkg: 'postmark-mcp' }, 'alarm'), R('mcp.unpinned', { pkg: 'postmark-mcp' }, 'watch')] },
       { id: 'm2', name: 'filesystem', app: 'Claude Desktop', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-filesystem@2025.8.21', 'C:\\Users\\you\\projects'], state: 'alarm', approved: false, file: '', reasons: [R('mcp.changed', {}, 'alarm')] },
@@ -156,7 +157,7 @@
       { hash: 'e7', ts: m(30), key: 'scan.done', sev: 'calm', watcher: 'gate', params: { agents: 4, mcp: 4, issues: 7 } },
     ],
     power: { speed: 1, why: 'normal', onBattery: false, thermal: 'nominal' }, runtime: { gpuSoftware: false },
-    settings: { level: 'balanced', realtime: true, pollSeconds: 5, powerSave: true, graphics: 'auto', effects: 'auto', fullScanHours: 6, roots: ['C:\\Users\\you\\Desktop', 'C:\\Users\\you\\Documents', 'C:\\Users\\you\\projects'], modelDirs: ['C:\\Users\\you\\.ollama\\models', 'C:\\Users\\you\\Downloads'], notify: 'notify', autoFreezeOnMassDelete: true, massDeleteThreshold: 40, portCheck: true, hotkey: true, judge: { enabled: false, model: 'qwen2.5:7b' }, learning: true, startWithWindows: true, closeToTray: true, logDays: 30, api: true, fix: { auto: false, level: 'firm', minSev: 'alarm', custom: { agent: 'block', port: 'localOnly', mcp: 'disable', hidden: 'clean', inject: 'off', model: 'quarantine', auto: 'off' } } },
+    settings: { level: 'balanced', realtime: true, pollSeconds: 5, powerSave: true, graphics: 'auto', effects: 'auto', fullScanHours: 6, roots: ['C:\\Users\\you\\Desktop', 'C:\\Users\\you\\Documents', 'C:\\Users\\you\\projects'], modelDirs: ['C:\\Users\\you\\.ollama\\models', 'C:\\Users\\you\\Downloads'], notify: 'notify', autoFreezeOnMassDelete: true, massDeleteThreshold: 40, portCheck: true, hotkey: true, judge: { enabled: false, model: 'qwen2.5:7b' }, learning: true, startWithWindows: true, closeToTray: true, logDays: 30, protect: ['C:\\Users\\you\\Documents', 'C:\\Users\\you\\Pictures'], work: ['C:\\Users\\you\\projects'], limitFreeze: false, api: true, fix: { auto: false, level: 'firm', minSev: 'alarm', custom: { agent: 'block', port: 'localOnly', mcp: 'disable', hidden: 'clean', inject: 'off', model: 'quarantine', auto: 'off' } } },
     chainOk: true, counts: { agents: 6, mcp: 4, files: 4, models: 5, issues: 9 }, learnedAgents: 2, apiPort: 47612,
   };
   // The same shape core/remedy.js builds from the findings above.
@@ -294,7 +295,8 @@
     ui: () => ok(), uiState: () => Promise.resolve({ welcomed: !/welcome/.test(location.hash), mode: /simple/.test(location.hash) ? 'simple' : 'advanced', lang: (location.hash.match(/lang=(\w+)/) || [])[1], theme: (location.hash.match(/theme=(\w+)/) || [])[1] }), verifyLog: () => ok({ lines: 128 }), rollback: () => Promise.resolve(true), forget: () => Promise.resolve(true),
     judgeModels: () => Promise.resolve(['qwen2.5:7b', 'llama3.1:8b']), guardInstall: () => ok(), guardUninstall: () => ok(),
     guardSwitch: (on) => { snap.guard.enabled = !!on; snap.guard.running = !!on; emit(); return ok(); },
-    addFolder: () => ok(), removeFolder: () => ok(), reveal: () => ok(), onNavigate: () => {}, openMain: () => ok(), closeMini: () => ok(),
+    addFolder: (k, d) => { if (k === 'protect' || k === 'work') { snap.settings[k] = [...snap.settings[k], d || 'C:\\Users\\you\\chosen']; snap.limits.ideas = snap.limits.ideas.filter((x) => x !== d); emit(); } return ok(); },
+    removeFolder: (k, d) => { if (snap.settings[k]) { snap.settings[k] = snap.settings[k].filter((x) => x !== d); emit(); } return ok(); }, reveal: () => ok(), onNavigate: () => {}, openMain: () => ok(), closeMini: () => ok(),
     checkText: (text) => {
       const tags = [...text].filter((c) => c.codePointAt(0) >= 0xe0000 && c.codePointAt(0) <= 0xe007f);
       const zw = (text.match(/[\u200B-\u200D\u2060]/g) || []).length;

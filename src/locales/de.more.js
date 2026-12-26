@@ -741,6 +741,30 @@
     "ctl.help": "Das Programm hat vielleicht mehr Rechte als AgathOS. Schließe es selbst oder beende es in der Prozessverwaltung deines Systems.",
     "ctl.allPartial": "Prozesse, die sich nicht einfrieren ließen und weiterlaufen: {n}.",
     "ctl.allFrozen": "Noch eingefrorene Prozesse: {n}. Versuche es auf der Seite Agenten erneut.",
+
+    // work limits
+    "nav.limits": "Arbeitsgrenzen",
+    "lim.sub": "Lege fest, wo Agenten arbeiten dürfen und welche Ordner tabu sind.",
+    "lim.protect": "Geschützte Ordner",
+    "lim.protectDesc": "Hier haben Agenten nichts zu suchen, auch nicht zum Lesen. Zum Beispiel deine Dokumente und Fotos.",
+    "lim.work": "Arbeitsordner",
+    "lim.workDesc": "Wähle einen oder mehrere, dann sollen Agenten nur hier schreiben. Leer lassen heißt keine solche Grenze. Ein Arbeitsordner in einem geschützten Ordner bleibt erlaubt.",
+    "lim.none": "Noch keine gewählt.",
+    "lim.freeze": "Agenten einfrieren",
+    "lim.freezeDesc": "Wenn er in einem geschützten Ordner etwas ändern will. Danach entscheidest du, ob er weitermachen darf.",
+    "lim.cover": "Was das bei jedem Agenten bewirkt",
+    "lim.coverDesc": "Eine Grenze ist nur so stark wie das, was der Agent AgathOS sehen lässt. Ein Skript, das einen Pfad versteckt, fällt nicht auf.",
+    "lim.c.before": "Vorher abgelehnt",
+    "lim.c.after": "Warnung danach",
+    "lim.c.none": "Nicht sichtbar",
+    "lim.d.before": "Er fragt AgathOS vor jedem Schritt. Ein Schritt in einen geschützten Ordner wird abgelehnt.",
+    "lim.d.after": "AgathOS sieht seine Schritte kurz danach. Warnen und einfrieren geht, verhindern nicht.",
+    "lim.d.none": "Er arbeitet in einem anderen Programm oder auf einem anderen Computer. AgathOS sieht seine Schritte nicht.",
+    "lim.plugin": "Claude Code lässt sich vorher ablehnen: Installiere das AgathOS-Plugin und gib ihm einen Schlüssel (Einstellungen, Zugang für Agenten).",
+    "limit.write": "{agent} wollte etwas im geschützten Ordner {dir} ändern",
+    "limit.read": "{agent} wollte in den geschützten Ordner {dir} sehen",
+    "limit.outside": "{agent} wollte außerhalb deiner Arbeitsordner schreiben: {dir}",
+    "limit.refused": "{agent} wurde abgelehnt: {dir} ist geschützt",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.de, d);

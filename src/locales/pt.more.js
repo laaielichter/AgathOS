@@ -741,6 +741,30 @@
     "ctl.help": "O programa pode ter mais permissões que o AgathOS. Feche-o você mesmo ou encerre-o no gerenciador de tarefas do sistema.",
     "ctl.allPartial": "Processos que não puderam ser congelados e continuam: {n}.",
     "ctl.allFrozen": "Processos ainda congelados: {n}. Tente de novo na página Agentes.",
+
+    // work limits
+    "nav.limits": "Limites de trabalho",
+    "lim.sub": "Escolha onde os agentes podem trabalhar e em quais pastas não devem mexer.",
+    "lim.protect": "Pastas protegidas",
+    "lim.protectDesc": "Os agentes não têm nada a fazer aqui, nem mesmo ler. Por exemplo, seus documentos e fotos.",
+    "lim.work": "Pastas de trabalho",
+    "lim.workDesc": "Escolha uma ou mais, e os agentes só devem escrever aqui. Deixe vazio para não ter esse limite. Uma pasta de trabalho dentro de uma protegida continua permitida.",
+    "lim.none": "Nenhuma escolhida ainda.",
+    "lim.freeze": "Congelar o agente",
+    "lim.freezeDesc": "Quando ele tenta mudar algo em uma pasta protegida. Depois você decide se ele pode continuar.",
+    "lim.cover": "O que isto faz com cada agente",
+    "lim.coverDesc": "Um limite só é tão forte quanto o que o agente deixa o AgathOS ver. Um script que esconde um caminho não é notado.",
+    "lim.c.before": "Recusado antes",
+    "lim.c.after": "Aviso depois",
+    "lim.c.none": "Não visto",
+    "lim.d.before": "Ele pergunta ao AgathOS antes de cada passo. Um passo em uma pasta protegida é recusado.",
+    "lim.d.after": "O AgathOS vê os passos um pouco depois. Pode avisar e congelar, não impedir.",
+    "lim.d.none": "Ele trabalha dentro de outro programa ou em outro computador. O AgathOS não vê os passos.",
+    "lim.plugin": "O Claude Code pode ser recusado antes: instale o plugin do AgathOS e dê a ele uma chave (Configurações, acesso de agentes).",
+    "limit.write": "{agent} tentou mudar algo na pasta protegida {dir}",
+    "limit.read": "{agent} tentou olhar a pasta protegida {dir}",
+    "limit.outside": "{agent} tentou escrever fora das suas pastas de trabalho: {dir}",
+    "limit.refused": "{agent} foi recusado: {dir} está protegida",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.pt, d);

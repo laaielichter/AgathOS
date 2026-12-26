@@ -741,6 +741,30 @@
     "ctl.help": "该程序的权限可能高于 AgathOS。请自行关闭它，或在系统的任务管理器中结束它。",
     "ctl.allPartial": "无法冻结且仍在运行的进程：{n}。",
     "ctl.allFrozen": "仍被冻结的进程：{n}。请在智能体页面重试。",
+
+    // work limits
+    "nav.limits": "工作范围",
+    "lim.sub": "选择智能体可以在哪里工作，以及哪些文件夹不能碰。",
+    "lim.protect": "受保护的文件夹",
+    "lim.protectDesc": "智能体不该进入这里，连读取也不行。例如你的文档和照片。",
+    "lim.work": "工作文件夹",
+    "lim.workDesc": "选择一个或多个后，智能体只应在这里写入。留空表示没有此限制。受保护文件夹内的工作文件夹仍然允许。",
+    "lim.none": "尚未选择。",
+    "lim.freeze": "冻结智能体",
+    "lim.freezeDesc": "当它要更改受保护文件夹中的内容时。之后由你决定它能否继续。",
+    "lim.cover": "对每个智能体的作用",
+    "lim.coverDesc": "限制的强度取决于智能体让 AgathOS 看到多少。隐藏路径的脚本不会被发现。",
+    "lim.c.before": "事先拒绝",
+    "lim.c.after": "事后警告",
+    "lim.c.none": "看不到",
+    "lim.d.before": "它在每一步之前询问 AgathOS。进入受保护文件夹的步骤会被拒绝。",
+    "lim.d.after": "AgathOS 稍后才看到它的步骤。可以警告和冻结，但不能阻止。",
+    "lim.d.none": "它在另一个程序内或另一台电脑上工作。AgathOS 看不到它的步骤。",
+    "lim.plugin": "可以事先拒绝 Claude Code：安装 AgathOS 插件并给它一个密钥（设置，智能体访问）。",
+    "limit.write": "{agent} 试图更改受保护文件夹 {dir} 中的内容",
+    "limit.read": "{agent} 试图查看受保护文件夹 {dir}",
+    "limit.outside": "{agent} 试图在你的工作文件夹之外写入：{dir}",
+    "limit.refused": "已拒绝 {agent}：{dir} 受保护",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.zh, d);

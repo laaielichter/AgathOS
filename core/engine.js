@@ -29,6 +29,7 @@ const links = require('./links');
 const boards = require('./boards');
 const copies = require('./copies');
 const { FlightRecorder } = require('./flight');
+const { Limits } = require('./limits');
 
 const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
 const RANK = { calm: 0, watch: 1, alarm: 2 };
@@ -89,6 +90,9 @@ class Engine {
       onAlert: (a) => { this.event(a); if (a.agentId) this.intent.addSignal(a.agentId, { key: a.key, params: a.params, sev: a.sev, points: a.sev === 'alarm' ? 45 : 25 }); },
       onClone: (c) => this.cloneSeen(c),
     });
+    this.limits = new Limits(() => this.store.settings);
+    this.limitSaid = new Map();     // agent + kind + folder -> when it was reported
+    this.limitRefused = [];         // steps that were refused beforehand: the log of the agent names them as well, but they were not done
     this.flight = new FlightRecorder({
       dir: path.join(store.dir, 'flights'), state: store.state.flight,
       enabled: () => this.store.settings.flight !== false,
@@ -98,7 +102,7 @@ class Engine {
     });
     this.transcripts = new Transcripts({
       startedAt: this.startedAt,
-      onStep: (s, x) => this.flight.step(s, x),
+      onStep: (s, x) => { this.flight.step(s, x); if (x.ts >= this.startedAt - 60000) this.limitStep(s.agentId, { tool: x.tool, input: x.input, files: x.files, cwd: s.cwd, action: x.action }); },
       onTest: (s, x) => this.flight.test(s, x),
       onAction: (a) => { this.intent.addAction(a); this.liveAction(a); if (!a.historic) this.maybeJudge(a.agentId); },
     });
@@ -703,6 +707,7 @@ class Engine {
   // A program that an agent started. For an agent that keeps a log AgathOS can read, it confirms a step of that log.
   flightProgram(a) {
     if (!a || a.source !== 'process') return;
+    if (!this.transcripts.roots().some((r) => r.agentId === a.agentId)) this.limitStep(a.agentId, { tool: 'Bash', input: { command: a.detail }, action: a.action });
     const root = this.procs.roots.get(a.rootPid);
     this.flight.programSeen({ agentId: a.agentId, rootPid: a.rootPid, started: root ? root.started : 0, action: a.action, detail: a.detail, ts: a.ts, hasLog: this.transcripts.roots().some((r) => r.agentId === a.agentId) });
   }
@@ -730,6 +735,62 @@ class Engine {
     this.store.saveState();
     if (n) this.event({ key: 'flight.deleted', sev: 'calm', watcher: 'proc', params: { n } }, true);
     return { ok: n > 0, n };
+  }
+
+  // ---------- work limits ----------
+  limitOf({ tool, input, files, cwd, action }) {
+    if (!this.limits.on()) return null;
+    const i = input && typeof input === 'object' ? input : {};
+    const command = Array.isArray(i.command) ? i.command.join(' ') : i.command || i.cmd || '';
+    const names = files && files.length ? files : [i.file_path, i.notebook_path, i.path, ...(Array.isArray(i.paths) ? i.paths.slice(0, 50) : []), i.source, i.destination].filter((x) => typeof x === 'string' && x);
+    return this.limits.step({ shell: isShellTool(tool) || (!!command && !names.length), command, files: names, write: ['WRITE_FILE', 'WRITE_OUTSIDE', 'MCP_CONFIG_CHANGE', 'DELETE_MANY', 'SELF_COPY', 'COPY_MODEL'].includes(action), cwd });
+  }
+
+  // A step that AgathOS sees afterwards. The agent may have been refused by its own program, so the words are "went for", not "did".
+  limitStep(agentId, step) {
+    const v = this.limitOf(step);
+    if (!v) return;
+    const now = Date.now();
+    this.limitRefused = this.limitRefused.filter((r) => now - r.at < 180000);
+    if (this.limitRefused.some((r) => r.agentId === agentId && r.path === v.path)) return;
+    const key = v.kind === 'outside' ? 'limit.outside' : v.write ? 'limit.write' : 'limit.read';
+    if (this.limitTell(agentId, key, v)) {
+      if (key === 'limit.write' && this.store.settings.limitFreeze && !this.paused.has(agentId)) this.freezeAgent(agentId, 'limit').catch(() => {});
+    }
+  }
+
+  // One line per agent, kind and folder in five minutes.
+  limitTell(agentId, key, v) {
+    const now = Date.now();
+    const k = `${agentId}|${key}|${v.dir || path.dirname(v.path)}`;
+    if (now - (this.limitSaid.get(k) || 0) < 300000) return false;
+    if (this.limitSaid.size > 500) this.limitSaid.clear();
+    this.limitSaid.set(k, now);
+    const known = C.AGENTS.some((a) => a.id === agentId);
+    const params = { agent: this.agentName(agentId), dir: U.shortPath(v.dir || v.path) };
+    this.event({ key, sev: key === 'limit.write' ? 'alarm' : 'watch', watcher: 'files', params, agentId: known ? agentId : null });
+    return true;
+  }
+
+  // For the window: what the limits do for each agent. before: it asks first and is refused; after: AgathOS sees its steps later;
+  // none: it works inside another program or on another computer, and its steps are not seen.
+  limitCover() {
+    const ids = new Set([...this.inventory.agents.map((a) => a.id), ...this.procs.runningAgents().map((r) => r.agent.id)]);
+    const week = Date.now() - 7 * 86400000;
+    const out = [];
+    for (const id of ids) {
+      const a = C.AGENTS.find((x) => x.id === id);
+      if (!a || a.kind === 'server') continue;
+      const at = this.store.state.asked[id] || 0;
+      out.push({ id, name: a.name, cover: at > week ? 'before' : a.root && !a.cloud ? 'after' : 'none', at });
+    }
+    return out.sort((x, y) => x.name.localeCompare(y.name));
+  }
+
+  // Folders most people keep private things in, that are here and not chosen yet.
+  limitIdeas() {
+    const have = new Set([...this.store.settings.protect, ...this.store.settings.work].map((d) => d.toLowerCase()));
+    return ['Documents', 'Pictures', 'Videos', 'Movies', 'Desktop'].map((n) => path.join(U.HOME, n)).filter((d) => !have.has(d.toLowerCase()) && U.exists(d));
   }
 
   // A step of an agent for the live log: what it did, in the words of the audit log.
@@ -1190,12 +1251,21 @@ class Engine {
   checkToolCall({ agent, tool, input, cwd }) {
     const agentId = String(agent || 'unknown');
     const action = classifyTool(tool, input || {}, cwd);
+    const lim = this.limitOf({ tool, input, cwd, action });
+    if (C.AGENTS.some((a) => a.id === agentId)) this.store.state.asked[agentId] = Date.now();
+    if (lim && lim.kind === 'protect') {
+      this.limitRefused.push({ agentId, path: lim.path, at: Date.now() });
+      if (this.limitRefused.length > 500) this.limitRefused.shift();
+      this.limitTell(agentId, 'limit.refused', lim);
+      return { decision: 'deny', action, reason: 'AgathOS: this folder is protected by the person. Work somewhere else, or ask the person.' };
+    }
     const v = this.intent.view(agentId);
     const exit = C.LABEL_OF.exit.has(action);
     if (C.HARD_FLOOR[action] && isShellTool(tool)) return { decision: 'deny', action, reason: `AgathOS: ${action} is blocked by a safety rule` };
     if (exit && v.labels.untrusted && v.labels.private) return { decision: 'deny', action, reason: 'AgathOS: this would complete the lethal trifecta (untrusted input + private data + sending out)' };
     if (this.paused.has(agentId) || this.pausedAll) return { decision: 'deny', action, reason: 'AgathOS: agents are paused by the user' };
     if (C.HARD_FLOOR[action]) return { decision: 'ask', action, reason: `AgathOS: risky step (${action}), the name of the tool sounds dangerous` };
+    if (lim) return { decision: 'ask', action, reason: 'AgathOS: this writes outside the work folders the person chose' };
     if (C.ACTIONS[action].sev >= 0.5 || v.state === 'alarm') return { decision: 'ask', action, reason: `AgathOS: risky step (${action}), score ${v.score}` };
     return { decision: 'allow', action };
   }
@@ -1372,6 +1442,7 @@ class Engine {
       settings: this.store.settings,
       chainOk: this.store.chainOk,
       counts: this.counts(),
+      limits: { cover: this.limitCover(), ideas: this.limitIdeas() },
       learnedAgents: Object.keys(this.store.state.baselines).length,
       fixPlan: this.scanning ? (this._lastPlan || []) : (this._lastPlan = this.safePlan()),
       update: this.update || null,

@@ -742,6 +742,30 @@
     "ctl.help": "Het programma heeft misschien meer rechten dan AgathOS. Sluit het zelf af, of beëindig het in het taakbeheer van je systeem.",
     "ctl.allPartial": "Processen die niet bevroren konden worden en doordraaien: {n}.",
     "ctl.allFrozen": "Processen die nog bevroren zijn: {n}. Probeer het opnieuw op de pagina Agents.",
+
+    // work limits
+    "nav.limits": "Werkgrenzen",
+    "lim.sub": "Kies waar agents mogen werken en van welke mappen ze af moeten blijven.",
+    "lim.protect": "Beschermde mappen",
+    "lim.protectDesc": "Hier hebben agents niets te zoeken, ook niet om te lezen. Bijvoorbeeld je documenten en foto's.",
+    "lim.work": "Werkmappen",
+    "lim.workDesc": "Kies er een of meer, dan horen agents alleen hier te schrijven. Laat het leeg voor geen grens. Een werkmap binnen een beschermde map blijft toegestaan.",
+    "lim.none": "Nog geen gekozen.",
+    "lim.freeze": "Bevries de agent",
+    "lim.freezeDesc": "Als hij iets wil wijzigen in een beschermde map. Jij beslist daarna of hij verder mag.",
+    "lim.cover": "Wat dit per agent doet",
+    "lim.coverDesc": "Een grens is zo sterk als wat de agent aan AgathOS laat zien. Een script dat een pad verbergt, valt niet op.",
+    "lim.c.before": "Vooraf geweigerd",
+    "lim.c.after": "Waarschuwing achteraf",
+    "lim.c.none": "Niet gezien",
+    "lim.d.before": "Hij vraagt AgathOS voor elke stap. Een stap in een beschermde map wordt geweigerd.",
+    "lim.d.after": "AgathOS ziet zijn stappen even later. Waarschuwen en bevriezen kan, voorkomen niet.",
+    "lim.d.none": "Hij werkt binnen een ander programma of op een andere computer. AgathOS ziet zijn stappen niet.",
+    "lim.plugin": "Claude Code kan vooraf worden geweigerd: installeer de AgathOS-plugin en geef hem een sleutel (Instellingen, Toegang voor agents).",
+    "limit.write": "{agent} wilde iets wijzigen in de beschermde map {dir}",
+    "limit.read": "{agent} wilde kijken in de beschermde map {dir}",
+    "limit.outside": "{agent} wilde schrijven buiten je werkmappen: {dir}",
+    "limit.refused": "{agent} is geweigerd: {dir} is beschermd",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.nl, d);

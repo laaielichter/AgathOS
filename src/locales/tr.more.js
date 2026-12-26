@@ -800,6 +800,30 @@
     "ctl.help": "Programın AgathOS'tan daha fazla yetkisi olabilir. Programı kendin kapat ya da sisteminin görev yöneticisinden sonlandır.",
     "ctl.allPartial": "Dondurulamayan ve çalışmaya devam eden işlemler: {n}.",
     "ctl.allFrozen": "Hâlâ donmuş işlemler: {n}. Aracılar sayfasında yeniden dene.",
+
+    // work limits
+    "nav.limits": "Çalışma sınırları",
+    "lim.sub": "Aracıların nerede çalışabileceğini ve hangi klasörlere dokunmayacağını seç.",
+    "lim.protect": "Korunan klasörler",
+    "lim.protectDesc": "Aracıların burada işi yok, okumak için bile. Örneğin belgelerin ve fotoğrafların.",
+    "lim.work": "Çalışma klasörleri",
+    "lim.workDesc": "Bir veya daha fazlasını seç; aracılar yalnızca buraya yazmalı. Sınır istemiyorsan boş bırak. Korunan bir klasörün içindeki çalışma klasörüne izin verilir.",
+    "lim.none": "Henüz seçilmedi.",
+    "lim.freeze": "Aracıyı dondur",
+    "lim.freezeDesc": "Korunan bir klasörde değişiklik yapmaya kalktığında. Devam edip etmeyeceğine sonra sen karar verirsin.",
+    "lim.cover": "Bunun her aracı için yaptığı",
+    "lim.coverDesc": "Bir sınır, aracının AgathOS'a gösterdiği kadar güçlüdür. Yolu gizleyen bir betik fark edilmez.",
+    "lim.c.before": "Önceden reddedilir",
+    "lim.c.after": "Sonradan uyarı",
+    "lim.c.none": "Görülmez",
+    "lim.d.before": "Her adımdan önce AgathOS'a sorar. Korunan bir klasöre giden adım reddedilir.",
+    "lim.d.after": "AgathOS adımlarını biraz sonra görür. Uyarabilir ve dondurabilir ama engelleyemez.",
+    "lim.d.none": "Başka bir programın içinde ya da başka bir bilgisayarda çalışır. AgathOS adımlarını görmez.",
+    "lim.plugin": "Claude Code önceden reddedilebilir: AgathOS eklentisini kur ve ona bir anahtar ver (Ayarlar, aracı erişimi).",
+    "limit.write": "{agent} korunan {dir} klasöründe değişiklik yapmak istedi",
+    "limit.read": "{agent} korunan {dir} klasörüne bakmak istedi",
+    "limit.outside": "{agent} çalışma klasörlerinin dışına yazmak istedi: {dir}",
+    "limit.refused": "{agent} reddedildi: {dir} korunuyor",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.tr, d);

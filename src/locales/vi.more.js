@@ -800,6 +800,30 @@
     "ctl.help": "Chương trình có thể có nhiều quyền hơn AgathOS. Hãy tự đóng nó hoặc kết thúc nó trong trình quản lý tác vụ của hệ thống.",
     "ctl.allPartial": "Tiến trình không thể đóng băng và vẫn chạy: {n}.",
     "ctl.allFrozen": "Tiến trình vẫn bị đóng băng: {n}. Hãy thử lại ở trang Tác nhân.",
+
+    // work limits
+    "nav.limits": "Giới hạn làm việc",
+    "lim.sub": "Chọn nơi tác nhân được làm việc và thư mục nào chúng không được đụng tới.",
+    "lim.protect": "Thư mục được bảo vệ",
+    "lim.protectDesc": "Tác nhân không có việc gì ở đây, kể cả đọc. Ví dụ tài liệu và ảnh của bạn.",
+    "lim.work": "Thư mục làm việc",
+    "lim.workDesc": "Chọn một hoặc nhiều thư mục, tác nhân chỉ nên ghi vào đây. Để trống nếu không muốn giới hạn. Thư mục làm việc nằm trong thư mục được bảo vệ vẫn được phép.",
+    "lim.none": "Chưa chọn.",
+    "lim.freeze": "Đóng băng tác nhân",
+    "lim.freezeDesc": "Khi nó định thay đổi gì đó trong thư mục được bảo vệ. Sau đó bạn quyết định nó có được tiếp tục không.",
+    "lim.cover": "Tác dụng với từng tác nhân",
+    "lim.coverDesc": "Giới hạn chỉ mạnh bằng những gì tác nhân cho AgathOS thấy. Tập lệnh giấu đường dẫn sẽ không bị phát hiện.",
+    "lim.c.before": "Từ chối trước",
+    "lim.c.after": "Cảnh báo sau",
+    "lim.c.none": "Không thấy",
+    "lim.d.before": "Nó hỏi AgathOS trước mỗi bước. Bước vào thư mục được bảo vệ sẽ bị từ chối.",
+    "lim.d.after": "AgathOS thấy các bước của nó sau một lát. Có thể cảnh báo và đóng băng, không thể ngăn trước.",
+    "lim.d.none": "Nó chạy bên trong chương trình khác hoặc trên máy khác. AgathOS không thấy các bước của nó.",
+    "lim.plugin": "Có thể từ chối Claude Code trước: cài plugin AgathOS và cấp cho nó một khóa (Cài đặt, quyền truy cập của tác nhân).",
+    "limit.write": "{agent} định thay đổi gì đó trong thư mục được bảo vệ {dir}",
+    "limit.read": "{agent} định xem thư mục được bảo vệ {dir}",
+    "limit.outside": "{agent} định ghi ra ngoài thư mục làm việc của bạn: {dir}",
+    "limit.refused": "Đã từ chối {agent}: {dir} được bảo vệ",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.vi, d);

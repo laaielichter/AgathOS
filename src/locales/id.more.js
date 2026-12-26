@@ -741,6 +741,30 @@
     "ctl.help": "Program ini mungkin punya hak lebih besar daripada AgathOS. Tutup sendiri, atau akhiri di pengelola tugas sistemmu.",
     "ctl.allPartial": "Proses yang tidak bisa dibekukan dan tetap berjalan: {n}.",
     "ctl.allFrozen": "Proses yang masih beku: {n}. Coba lagi di halaman Agen.",
+
+    // work limits
+    "nav.limits": "Batas kerja",
+    "lim.sub": "Pilih tempat agen boleh bekerja dan folder yang tidak boleh disentuh.",
+    "lim.protect": "Folder terlindungi",
+    "lim.protectDesc": "Agen tidak punya urusan di sini, bahkan untuk membaca. Misalnya dokumen dan fotomu.",
+    "lim.work": "Folder kerja",
+    "lim.workDesc": "Pilih satu atau lebih, dan agen seharusnya hanya menulis di sini. Kosongkan jika tanpa batas. Folder kerja di dalam folder terlindungi tetap diizinkan.",
+    "lim.none": "Belum ada yang dipilih.",
+    "lim.freeze": "Bekukan agen",
+    "lim.freezeDesc": "Saat ia mencoba mengubah sesuatu di folder terlindungi. Setelah itu kamu yang memutuskan apakah ia boleh lanjut.",
+    "lim.cover": "Apa pengaruhnya untuk tiap agen",
+    "lim.coverDesc": "Batas hanya sekuat apa yang diperlihatkan agen kepada AgathOS. Skrip yang menyembunyikan jalur tidak terlihat.",
+    "lim.c.before": "Ditolak lebih dulu",
+    "lim.c.after": "Peringatan sesudahnya",
+    "lim.c.none": "Tidak terlihat",
+    "lim.d.before": "Ia bertanya kepada AgathOS sebelum setiap langkah. Langkah ke folder terlindungi ditolak.",
+    "lim.d.after": "AgathOS melihat langkahnya sesaat kemudian. Bisa memperingatkan dan membekukan, bukan mencegah.",
+    "lim.d.none": "Ia bekerja di dalam program lain atau di komputer lain. AgathOS tidak melihat langkahnya.",
+    "lim.plugin": "Claude Code bisa ditolak lebih dulu: pasang plugin AgathOS dan beri kunci (Pengaturan, akses agen).",
+    "limit.write": "{agent} hendak mengubah sesuatu di folder terlindungi {dir}",
+    "limit.read": "{agent} hendak melihat isi folder terlindungi {dir}",
+    "limit.outside": "{agent} hendak menulis di luar folder kerjamu: {dir}",
+    "limit.refused": "{agent} ditolak: {dir} terlindungi",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.id, d);

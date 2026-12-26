@@ -38,7 +38,7 @@ const DECISIONS = new Set(['pause.frozen', 'pause.autoFrozen', 'pause.partial', 
 // Events without an agent that touch every agent that was working.
 const FOR_ALL = new Set(['pause.all', 'pause.allResumed', 'fw.lockdown', 'fw.lockdownOff']);
 const PERSON = new Set(['user', 'tray', 'hotkey']);
-const byWho = (by) => (PERSON.has(by) ? 'you' : by === 'api' ? 'key' : by === 'auto' || by === 'massDelete' ? 'app' : '');
+const byWho = (by) => (PERSON.has(by) ? 'you' : by === 'api' ? 'key' : by === 'auto' || by === 'massDelete' || by === 'limit' ? 'app' : '');
 
 const FOLD = U.IS_WIN || U.IS_MAC;   // these systems see "A.txt" and "a.txt" as one file
 const slash = (p) => String(p || '').replace(/\\/g, '/').replace(/\/+$/, '');

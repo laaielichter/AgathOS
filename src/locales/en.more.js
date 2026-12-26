@@ -742,6 +742,30 @@
     "ctl.help": "The program may run with more rights than AgathOS. Close it yourself, or end it in the task manager of your system.",
     "ctl.allPartial": "Processes that could not be frozen and keep running: {n}.",
     "ctl.allFrozen": "Processes that are still frozen: {n}. Try again on the Agents page.",
+
+    // work limits
+    "nav.limits": "Work limits",
+    "lim.sub": "Choose where agents may work and which folders they must leave alone.",
+    "lim.protect": "Protected folders",
+    "lim.protectDesc": "Agents have no business here, not even to read. For example your documents and photos.",
+    "lim.work": "Work folders",
+    "lim.workDesc": "Choose one or more, and agents should write only here. Leave it empty for no such limit. A work folder inside a protected folder stays allowed.",
+    "lim.none": "None chosen yet.",
+    "lim.freeze": "Freeze the agent",
+    "lim.freezeDesc": "When it goes for a change in a protected folder. You decide afterwards whether it may go on.",
+    "lim.cover": "What this does for each agent",
+    "lim.coverDesc": "A limit is only as strong as what the agent lets AgathOS see. A script that hides a path is not noticed.",
+    "lim.c.before": "Refused beforehand",
+    "lim.c.after": "Warning afterwards",
+    "lim.c.none": "Not seen",
+    "lim.d.before": "It asks AgathOS before each step. A step into a protected folder is refused.",
+    "lim.d.after": "AgathOS sees its steps a moment later. It can warn and freeze, not prevent.",
+    "lim.d.none": "It works inside another program or on another computer. AgathOS does not see its steps.",
+    "lim.plugin": "Claude Code can be refused beforehand: install the AgathOS plugin and give it a key (Settings, Agent access).",
+    "limit.write": "{agent} went for a change in the protected folder {dir}",
+    "limit.read": "{agent} went to look in the protected folder {dir}",
+    "limit.outside": "{agent} went to write outside your work folders: {dir}",
+    "limit.refused": "{agent} was refused: {dir} is protected",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.en, d);
