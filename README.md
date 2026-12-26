@@ -498,6 +498,10 @@ poisoned model file and more) and checks that the app finds them. GitHub Actions
 and ARM), macOS and Linux for every change, and runs this smoke test on the finished Windows apps (Intel/AMD and ARM) and
 on the finished Mac app for the Apple chip (see [Actions](https://github.com/laaielichter/AgathOS/actions)).
 
+`node test/calm-work.js` measures how often AgathOS is wrong, on a fixed set of 136 ordinary steps, 27 dangerous ones and 33 ordinary texts
+in many languages. Now: no false alarm, and one dangerous step that passes (a forced `git push` is seen as an ordinary push). The rules were improved on
+this same set, so it shows that old mistakes stay away, not how AgathOS does on commands it has never seen. Met a false alarm? Add the command.
+
 `node test/lan-scan-sim.js` tries the worm watch safely, and `node test/bench-os.js` shows how long the watchers take
 on your system.
 

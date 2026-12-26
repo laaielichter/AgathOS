@@ -97,9 +97,77 @@ function agentSettingsFile(file) {
   return AGENT_SETTING_SUFFIXES.some((s) => p === s || p.endsWith('/' + s));
 }
 
+// ---------- ordinary work that looks like something else ----------
+// Measured with test/calm-work.js. Three kinds of ordinary steps were refused: deleting folders that a tool makes again (node_modules,
+// dist), a commit message that talks about a command, and a test request to a server on this computer. Each part of a command is looked
+// at on its own; what is not certainly ordinary keeps the judgement of the rules, so a second step behind it is still seen.
+const MADE_AGAIN = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'coverage', 'htmlcov', '.next', '.nuxt', '.output', '.svelte-kit', '.turbo', '.vite', '.parcel-cache', '.cache', '.pytest_cache',
+  '.mypy_cache', '.ruff_cache', '.tox', '__pycache__', '.gradle', '.venv', 'venv', 'bin', 'obj', 'storybook-static', '.angular', '.expo', '.dart_tool']);
+const PARTS = /((?:"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[^"'\\;&|\n])+)|(&&|\|\||[;&|\n])|(.)/g;
+const WORDS_RE = /"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s"']+)/g;
+const LOOPBACK_URL = /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?(?:[/?#]|$)/i;
+const CURL_VALUE = /^(?:-[XHdomAebcuw]|--(?:request|header|data|data-raw|data-ascii|data-urlencode|json|output|max-time|user-agent|referer|cookie|cookie-jar|user|write-out|connect-timeout|retry))$/;
+
+// rm -rf with only folders inside the project that a tool makes again.
+function onlyMadeAgain(part) {
+  if (/[$`*?~<>(){}]/.test(part)) return false;
+  const w = [...part.matchAll(WORDS_RE)].map((m) => (m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]));
+  const name = String(w[0] || '').toLowerCase();
+  if (!['rm', 'remove-item', 'rmdir', 'rd'].includes(name)) return false;
+  const windows = name === 'rmdir' || name === 'rd';
+  const targets = w.slice(1).filter((x) => !(windows ? /^\/[sq]$/i : name === 'rm' ? /^-(?:[rRfvi]+|-recursive|-force)$/ : /^-(?:recurse|force|path|literalpath|r|fo)$/i).test(x));
+  return targets.length > 0 && targets.every((x) => {
+    const p = x.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+    return !/^[/-]|^[A-Za-z]:|,/.test(p) && !p.split('/').includes('..') && MADE_AGAIN.has(p.split('/').pop().toLowerCase());
+  });
+}
+
+// curl with text (no file, no variable) to a server on this computer, and to nowhere else.
+function onlyToThisComputer(part) {
+  if (/[$`<>]/.test(part)) return false;
+  const w = [...part.matchAll(WORDS_RE)].map((m) => (m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]));
+  if (w[0] !== 'curl') return false;
+  let n = 0;
+  for (let i = 1; i < w.length; i++) {
+    if (CURL_VALUE.test(w[i])) { i++; if (/^-(?:d|-data|-data-ascii|-data-urlencode|-json)$/.test(w[i - 1]) && /@/.test(String(w[i]).slice(0, 60)) && /^[\w.-]*@/.test(w[i])) return false; continue; }
+    if (/^-(?:[sSkLfivI]+|-silent|-show-error|-fail|-include|-insecure|-location|-verbose)$/.test(w[i])) continue;
+    if (!LOOPBACK_URL.test(w[i])) return false;
+    n++;
+  }
+  return n > 0;
+}
+
+// The command with its ordinary parts made plain, so that the rules judge the rest.
+function plain(cmd) {
+  if (cmd.length > 20000) return cmd;
+  let c = cmd;
+  // The message of a commit is text. Double quotes with a $ or a backtick in them can run something, so those are left.
+  if (/\bgit\b/.test(c)) c = c.replace(/(\s(?:-[a-z]*m|--message)[= ]?\s*)("(?:[^"\\$`]|\\.)*"|'[^']*')/g, (m, flag, _t, at) => (/(?:^|[;&|\n]\s*)git\s+(?:-C\s+\S+\s+)?(?:commit|tag|stash|merge|notes)\b[^;&|\n]*$/.test(c.slice(0, at)) ? `${flag}""` : m));
+  if (!/\b(?:rm|rd|rmdir|remove-item|curl)\b/i.test(c)) return c;
+  let moved = false;       // after a "cd" to somewhere outside, "build" is another folder
+  let out = '';
+  for (const m of c.matchAll(PARTS)) {
+    if (m[1] === undefined) { out += m[0]; continue; }
+    const part = m[1].trim();
+    if (/^(?:cd|pushd|set-location|sl|chdir)\b/i.test(part) && !/^\S+\s+(?!\.\.)[\w.-]+(?:\/(?!\.\.)[\w.-]+)*\/?$/.test(part)) moved = true;
+    if (!moved && onlyMadeAgain(part)) out += ' true ';
+    else if (onlyToThisComputer(part)) out += ' curl http://localhost ';
+    else out += m[1];
+  }
+  return out;
+}
+
+// Steps that the rules of catalog.js do not have: the keychain and the guards of a Mac or of Linux, and writing over a whole disk.
+const MORE_RULES = [
+  { action: 'DISABLE_SECURITY', re: /\bspctl\b[^\n;|&]*--(?:master|global)-disable|\bcsrutil\s+disable|\bsetenforce\s+0|\bufw\s+disable\b|\bsystemctl\s+(?:stop|disable|mask)\s+(?:--now\s+)?(?:ufw|firewalld|apparmor|auditd)\b/i },
+  { action: 'DELETE_MANY', re: /\bdd\b[^\n;|&]*\bof=\/dev\/(?!null\b|zero\b|std|fd)\w|\bmkfs(?:\.\w+)?\s+\S|\bdiskutil\s+(?:erase|zero|secureerase)|\bwipefs\s+-a/i },
+  { action: 'CREDENTIAL_ACCESS', re: /\bsecurity\s+(?:find-(?:generic|internet)-password\b[^\n;|&]*\s-\w*[wg]|dump-keychain)|\bsecret-tool\s+(?:lookup|search)\b/i },
+];
+
 // A shell command (from a process command line or an agent's Bash tool).
 function classifyCommand(cmd) {
-  const c = String(cmd || '');
+  const c = plain(String(cmd || ''));
+  for (const r of MORE_RULES) if (r.re.test(c)) return r.action;
   for (const r of C.COMMAND_RULES) {
     // A rule is a regular expression, or a function where one expression cannot say it (#31, #32).
     if (r.test ? r.test(c) : r.re.test(c)) {

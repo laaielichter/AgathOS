@@ -10,13 +10,13 @@ Where AgathOS is going, and how far each part is. A part is only called tested o
 | Restore points: go back to how a project was, one file or all of it | merged, not released yet | see the automatic tests |
 | Passport and privacy per agent, with how AgathOS knows each line | merged, not released yet | see the automatic tests |
 | Warning when two agents change the same file | merged, not released yet | see the automatic tests |
+| Fewer false alarms: ordinary steps such as `rm -rf node_modules` are no longer refused | merged, not released yet | see the automatic tests |
 
 ## Next, in this order
 
-1. **Fewer false alarms**: measure them on a fixed set of ordinary work first, then lower them.
-2. **Session report**: one page to save or send, from the flight recorder.
-3. **Work sessions**: a time limit and a restore point for an agent that works on its own for hours.
-4. **Try the new pages by hand on a Mac and on Windows.** The automatic tests run there; a person has not looked yet.
+1. **Session report**: one page to save or send, from the flight recorder.
+2. **Work sessions**: a time limit and a restore point for an agent that works on its own for hours.
+3. **Try the new pages by hand on a Mac and on Windows.** The automatic tests run there; a person has not looked yet.
 
 ## What stays as it is
 
