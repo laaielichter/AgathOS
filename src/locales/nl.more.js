@@ -733,6 +733,15 @@
     "flight.saved": "Sessie van {name} opgenomen. Gewijzigde bestanden: {n}",
     "flight.deleted": "Opnames verwijderd: {n}",
     "fl.copy": "Kopieer opdracht",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: {n} van de {m} processen bevroren. De rest draait door",
+    "pause.killFailed": "{name} is niet helemaal gestopt. Processen die nog draaien: {n}",
+    "pause.resumeFailed": "{name} kon niet helemaal worden hervat. Processen die nog bevroren zijn: {n}",
+    "ctl.failed": "Dat is niet helemaal gelukt",
+    "ctl.help": "Het programma heeft misschien meer rechten dan AgathOS. Sluit het zelf af, of beëindig het in het taakbeheer van je systeem.",
+    "ctl.allPartial": "Processen die niet bevroren konden worden en doordraaien: {n}.",
+    "ctl.allFrozen": "Processen die nog bevroren zijn: {n}. Probeer het opnieuw op de pagina Agents.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.nl, d);

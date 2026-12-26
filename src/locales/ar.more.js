@@ -732,6 +732,15 @@
     "flight.saved": "سُجّلت جلسة {name}. الملفات التي تغيرت: {n}",
     "flight.deleted": "التسجيلات المحذوفة: {n}",
     "fl.copy": "نسخ الأمر",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: جُمِّدت {n} من أصل {m} من العمليات. تستمر البقية في العمل",
+    "pause.killFailed": "لم يتوقف {name} تمامًا. العمليات التي ما زالت تعمل: {n}",
+    "pause.resumeFailed": "تعذّر استئناف {name} بالكامل. العمليات التي ما زالت مجمّدة: {n}",
+    "ctl.failed": "لم ينجح ذلك بالكامل",
+    "ctl.help": "ربما يملك البرنامج صلاحيات أكثر من AgathOS. أغلقه بنفسك أو أنهِه من مدير المهام في نظامك.",
+    "ctl.allPartial": "العمليات التي تعذّر تجميدها وما زالت تعمل: {n}.",
+    "ctl.allFrozen": "العمليات التي ما زالت مجمّدة: {n}. حاول مرة أخرى في صفحة الوكلاء.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.ar, d);

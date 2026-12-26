@@ -733,6 +733,15 @@
     "flight.saved": "Session of {name} recorded. Files changed: {n}",
     "flight.deleted": "Recordings deleted: {n}",
     "fl.copy": "Copy command",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: {n} of {m} processes frozen. The others keep running",
+    "pause.killFailed": "{name} was not fully stopped. Processes still running: {n}",
+    "pause.resumeFailed": "{name} could not be fully resumed. Processes still frozen: {n}",
+    "ctl.failed": "That did not fully work",
+    "ctl.help": "The program may run with more rights than AgathOS. Close it yourself, or end it in the task manager of your system.",
+    "ctl.allPartial": "Processes that could not be frozen and keep running: {n}.",
+    "ctl.allFrozen": "Processes that are still frozen: {n}. Try again on the Agents page.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.en, d);

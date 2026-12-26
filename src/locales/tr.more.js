@@ -791,6 +791,15 @@
     "flight.saved": "{name} oturumu kaydedildi. Değişen dosyalar: {n}",
     "flight.deleted": "Silinen kayıtlar: {n}",
     "fl.copy": "Komutu kopyala",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: {m} işlemden {n} tanesi donduruldu. Diğerleri çalışmaya devam ediyor",
+    "pause.killFailed": "{name} tamamen durdurulamadı. Hâlâ çalışan işlemler: {n}",
+    "pause.resumeFailed": "{name} tamamen devam ettirilemedi. Hâlâ donmuş işlemler: {n}",
+    "ctl.failed": "Bu tam olarak işe yaramadı",
+    "ctl.help": "Programın AgathOS'tan daha fazla yetkisi olabilir. Programı kendin kapat ya da sisteminin görev yöneticisinden sonlandır.",
+    "ctl.allPartial": "Dondurulamayan ve çalışmaya devam eden işlemler: {n}.",
+    "ctl.allFrozen": "Hâlâ donmuş işlemler: {n}. Aracılar sayfasında yeniden dene.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.tr, d);

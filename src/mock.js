@@ -261,7 +261,7 @@
     },
     pauseAll: () => { snap.pausedAll = true; snap.agents.forEach((a) => { if (a.running.length) a.paused = true; }); emit(); return ok(); },
     resumeAll: () => { snap.pausedAll = false; snap.agents.forEach((a) => { a.paused = false; }); emit(); return ok(); },
-    freeze: (id) => { const a = snap.agents.find((x) => x.id === id); if (a) a.paused = true; emit(); return ok(); },
+    freeze: (id) => { const a = snap.agents.find((x) => x.id === id); if (a) a.paused = true; emit(); return ok({ n: a && a.running[0] ? a.running[0].children + 1 : 1, left: 0 }); },
     resume: (id) => { const a = snap.agents.find((x) => x.id === id); if (a) a.paused = false; emit(); return ok(); },
     kill: () => ok(), block: () => ok(), lockdown: (on) => { snap.lockdown = on; emit(); return ok(); },
     localOnly: () => { snap.ports[0].exposed = false; snap.ports[0].state = 'calm'; snap.ports[0].reasons = [R('port.local', { product: 'Ollama', port: 11434 }, 'calm')]; snap.watchers[2].state = 'calm'; snap.watchers[2].issues = 0; emit(); return ok(); },

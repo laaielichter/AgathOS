@@ -791,6 +791,15 @@
     "flight.saved": "Đã ghi phiên của {name}. Tệp đã đổi: {n}",
     "flight.deleted": "Bản ghi đã xóa: {n}",
     "fl.copy": "Sao chép lệnh",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: đã đóng băng {n} trên {m} tiến trình. Các tiến trình khác vẫn chạy",
+    "pause.killFailed": "{name} chưa dừng hẳn. Tiến trình vẫn đang chạy: {n}",
+    "pause.resumeFailed": "Không thể tiếp tục {name} hoàn toàn. Tiến trình vẫn bị đóng băng: {n}",
+    "ctl.failed": "Chưa thành công hoàn toàn",
+    "ctl.help": "Chương trình có thể có nhiều quyền hơn AgathOS. Hãy tự đóng nó hoặc kết thúc nó trong trình quản lý tác vụ của hệ thống.",
+    "ctl.allPartial": "Tiến trình không thể đóng băng và vẫn chạy: {n}.",
+    "ctl.allFrozen": "Tiến trình vẫn bị đóng băng: {n}. Hãy thử lại ở trang Tác nhân.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.vi, d);

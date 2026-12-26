@@ -92,7 +92,7 @@ pauses agents and closes ports), *Firm*, *Maximum*, or *Custom* (your choice per
 danger). It then fixes dangers right after a scan or an alarm. A config file with comments
 is never rewritten, and a cleaned file is never restored over newer work.
 
-**Stop button, in steps.** Freeze an agent's whole process tree (reversible), resume, stop, block it from the internet, or hold *Pause all agents* (also `Ctrl+Alt+Shift+P` and the tray menu).
+**Stop button, in steps.** Freeze an agent's whole process tree (reversible), resume, stop, block it from the internet, or hold *Pause all agents* (also `Ctrl+Alt+Shift+P` and the tray menu). AgathOS looks afterwards whether it worked: when a program is still running, or still frozen, the window and the log say so and how many.
 
 **AgathOS Guard (optional).** A small helper with admin rights, installed with one UAC prompt. It turns on deep Windows logging (every new process with its full command line, DNS lookups per process; Sysmon if you have it), manages the firewall (block one agent, make an AI server local-only, AI lockdown), reports firewall rules added by other programs, and can freeze processes that run as admin. It runs as SYSTEM from an admin-only folder and only listens on `127.0.0.1` with a token. Removing it restores your previous Windows settings.
 

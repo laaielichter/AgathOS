@@ -732,6 +732,15 @@
     "flight.saved": "{name}-এর সেশন রেকর্ড হয়েছে। বদলানো ফাইল: {n}",
     "flight.deleted": "মোছা রেকর্ডিং: {n}",
     "fl.copy": "কমান্ড কপি করুন",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: {m}টির মধ্যে {n}টি প্রসেস থামানো হয়েছে। বাকিগুলো চলছে",
+    "pause.killFailed": "{name} পুরোপুরি বন্ধ হয়নি। এখনও চলছে এমন প্রসেস: {n}",
+    "pause.resumeFailed": "{name} পুরোপুরি আবার চালু করা যায়নি। এখনও থেমে থাকা প্রসেস: {n}",
+    "ctl.failed": "এটি পুরোপুরি সফল হয়নি",
+    "ctl.help": "প্রোগ্রামটির অধিকার AgathOS-এর চেয়ে বেশি হতে পারে। নিজে বন্ধ করুন, অথবা আপনার সিস্টেমের টাস্ক ম্যানেজারে শেষ করুন।",
+    "ctl.allPartial": "যে প্রসেস থামানো যায়নি এবং চলছে: {n}।",
+    "ctl.allFrozen": "এখনও থেমে থাকা প্রসেস: {n}। এজেন্ট পাতায় আবার চেষ্টা করুন।",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.bn, d);

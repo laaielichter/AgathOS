@@ -732,6 +732,15 @@
     "flight.saved": "{name} का सत्र रिकॉर्ड हुआ। बदली गई फ़ाइलें: {n}",
     "flight.deleted": "हटाई गई रिकॉर्डिंग: {n}",
     "fl.copy": "कमांड कॉपी करें",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: {m} में से {n} प्रोसेस रोके गए। बाकी चलते रहेंगे",
+    "pause.killFailed": "{name} पूरी तरह बंद नहीं हुआ। अब भी चल रहे प्रोसेस: {n}",
+    "pause.resumeFailed": "{name} पूरी तरह फिर से शुरू नहीं हो सका। अब भी रुके हुए प्रोसेस: {n}",
+    "ctl.failed": "यह पूरी तरह सफल नहीं हुआ",
+    "ctl.help": "हो सकता है प्रोग्राम के पास AgathOS से ज़्यादा अधिकार हों। उसे ख़ुद बंद करें या अपने सिस्टम के टास्क मैनेजर में समाप्त करें।",
+    "ctl.allPartial": "जो प्रोसेस रोके नहीं जा सके और चल रहे हैं: {n}।",
+    "ctl.allFrozen": "अब भी रुके हुए प्रोसेस: {n}। एजेंट पेज पर फिर कोशिश करें।",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.hi, d);

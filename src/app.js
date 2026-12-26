@@ -105,6 +105,20 @@
     return r;
   }
 
+  // The stop button says what really happened: AgathOS looks afterwards whether the programs are gone, frozen or awake.
+  async function control(what, id, name) {
+    const r = await A[what](id);
+    if (!r || r.cancelled) return r;
+    if (what === 'kill' && r.left) modal(t('ctl.failed'), `${t('pause.killFailed', { name, n: r.left })} ${t('ctl.help')}`);
+    else if (what === 'freeze' && r.left) modal(t('ctl.failed'), `${t('pause.partial', { name, n: r.n, m: r.m })} ${t('ctl.help')}`);
+    else if (what === 'resume' && r.left) modal(t('ctl.failed'), `${t('pause.resumeFailed', { name, n: r.left })} ${t('ctl.help')}`);
+    else if (what === 'pauseAll' && r.left) modal(t('ctl.failed'), `${t('ctl.allPartial', { n: r.left })} ${t('ctl.help')}`);
+    else if (what === 'resumeAll' && r.left) modal(t('ctl.failed'), t('ctl.allFrozen', { n: r.left }));
+    else if (what === 'kill' && r.ok) toast(t('pause.killed', { name }));
+    else if (what === 'freeze' && r.ok) toast(t('pause.frozen', { name, n: r.n }));
+    return r;
+  }
+
   // ---------- navigation ----------
   function badge(state, n) { return n ? h('span', { class: `nav-badge ${state}`, text: String(n) }) : null; }
   function renderNav() {
@@ -212,9 +226,9 @@
     const start = (e) => {
       if (e.type === 'keydown' && (e.repeat || (e.key !== 'Enter' && e.key !== ' '))) return;
       if (e.type === 'keydown') e.preventDefault();
-      if (snap && snap.pausedAll) { run(A.resumeAll()); return; }
+      if (snap && snap.pausedAll) { control('resumeAll'); return; }
       btn.classList.add('is-holding');
-      timer = setTimeout(() => { timer = null; btn.classList.remove('is-holding'); run(A.pauseAll()); }, 1200);
+      timer = setTimeout(() => { timer = null; btn.classList.remove('is-holding'); control('pauseAll'); }, 1200);
     };
     const stop = () => { if (timer) { clearTimeout(timer); timer = null; } btn.classList.remove('is-holding'); };
     btn.addEventListener('pointerdown', start);
@@ -363,13 +377,13 @@
     } else if (e.key === 'model.flagged') {
       out.push({ label: t('btn.how'), fn: () => modal(t('btn.how'), t('fix.model')) });
     } else if (e.key === 'mass.delete' && snap.agents.some((a) => a.paused)) {
-      out.push({ label: t('resumeAll'), fn: () => run(A.resumeAll()) });
+      out.push({ label: t('resumeAll'), fn: () => control('resumeAll') });
     }
     if (e.agentId && e.sev !== 'calm' && agentRunning(e.agentId)) {
       const a = agentRunning(e.agentId);
-      if (a.paused) out.push({ label: t('btn.resume'), cls: 'ice', fn: () => run(A.resume(a.id)) });
-      else out.push({ label: t('btn.freeze'), cls: 'ice', fn: () => run(A.freeze(a.id)) });
-      out.push({ label: t('btn.kill'), cls: 'danger', fn: () => run(A.kill(a.id)) });
+      if (a.paused) out.push({ label: t('btn.resume'), cls: 'ice', fn: () => control('resume', a.id, a.name) });
+      else out.push({ label: t('btn.freeze'), cls: 'ice', fn: () => control('freeze', a.id, a.name) });
+      out.push({ label: t('btn.kill'), cls: 'danger', fn: () => control('kill', a.id, a.name) });
       if (/^(intent|honesty|proc|flag)\./.test(e.key)) out.push({ label: t('btn.approve'), fn: () => run(A.trust({ type: 'agent', id: a.id }), t('agent.approved', { name: a.name })) });
     }
     return out;
@@ -815,9 +829,9 @@
       const btns = [];
       if (a.state !== 'calm') btns.push(btn(t('fix.why'), () => analyse({ name: a.name, where: run0 ? `PID ${run0.pid}` : '', sev: a.state, reasons: a.reasons, key: `agent:${a.id}` }, stepBy([`agent:${a.id}`, `manual:flag:${a.id}`]))));
       if (run0) {
-        btns.push(a.paused ? h('button', { class: 'btn-small ice', type: 'button', text: t('btn.resume'), onclick: () => run(A.resume(a.id)) })
-          : h('button', { class: 'btn-small ice', type: 'button', text: t('btn.freeze'), onclick: () => run(A.freeze(a.id)) }));
-        btns.push(h('button', { class: 'btn-small danger', type: 'button', text: t('btn.kill'), onclick: () => run(A.kill(a.id)) }));
+        btns.push(a.paused ? h('button', { class: 'btn-small ice', type: 'button', text: t('btn.resume'), onclick: () => control('resume', a.id, a.name) })
+          : h('button', { class: 'btn-small ice', type: 'button', text: t('btn.freeze'), onclick: () => control('freeze', a.id, a.name) }));
+        btns.push(h('button', { class: 'btn-small danger', type: 'button', text: t('btn.kill'), onclick: () => control('kill', a.id, a.name) }));
         btns.push(adv(h('button', { class: 'btn-small', type: 'button', text: t('btn.block'), onclick: () => run(A.block(a.id, true)) })));
       }
       if (a.state !== 'calm' || a.actions.length) btns.push(h('button', { class: 'btn-small', type: 'button', text: t('btn.approve'), onclick: () => run(A.trust({ type: 'agent', id: a.id }), t('agent.approved', { name: a.name })) }));
