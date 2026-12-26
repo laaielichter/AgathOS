@@ -13,7 +13,7 @@ const INSTRUCTION_NAME = /^(claude|agents|gemini|heartbeat|soul|boot)\.md$|^\.cu
 const BOARD_TEXT = /\.(md|mdc|txt|sh|ps1|py|js|ts|json|ya?ml|toml)$/i;
 
 class FileWatch {
-  constructor({ onConfigChange, onMassDelete, onInstructionChange, onLinkFile, onBoardFile, onActivity, threshold = 40, windowMs = 10000 }) {
+  constructor({ onConfigChange, onMassDelete, onInstructionChange, onLinkFile, onBoardFile, onActivity, onFile, threshold = 40, windowMs = 10000 }) {
     this.watchers = [];
     this.onConfigChange = onConfigChange;
     this.onMassDelete = onMassDelete;
@@ -21,6 +21,7 @@ class FileWatch {
     this.onLinkFile = onLinkFile;             // a file that can hold the address of a language model (.env, .claude/settings.json ...)
     this.onBoardFile = onBoardFile;           // a file that agents read and that can name a message board (skills, workspaces, instruction files in the home folder)
     this.onActivity = onActivity;           // (folder, deleted) for the live chart; names only
+    this.onFile = onFile;                   // (file, kind of change, deleted) for the flight recorder; names only
     this.threshold = threshold;
     this.windowMs = windowMs;
     this.deletes = new Map();   // top folder -> [timestamps]
@@ -105,6 +106,7 @@ class FileWatch {
           if (this.onLinkFile && links.PROJECT_FILE.test(full)) this.debounced('link:' + full, () => this.onLinkFile(full));
           const gone = type === 'rename' && !U.exists(full);
           if (this.onActivity) { try { this.onActivity(/[\\/]/.test(rel) ? path.join(root, rel.split(/[\\/]/)[0]) : root, gone); } catch (_) {} }
+          if (this.onFile) { try { this.onFile(full, type, gone); } catch (_) {} }
           if (gone) this.countDelete(root, rel);
         });
         w.on('error', () => {});

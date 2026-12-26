@@ -113,6 +113,24 @@ turns green when Guard is installed and running.
 
 *The Live page: what happens on this PC right now, in plain words.*
 
+**Flight recorder.** The *Flight recorder* page looks back at each session of an agent: the task, the steps, the files
+that changed, the tests and how they ended, the warnings, and who paused, resumed, stopped or approved it. It puts two
+sources next to each other and keeps them apart: the agent's own log (Claude Code, Codex, Grok Build) and what AgathOS saw
+itself. A file that is in both is confirmed. A file that changed on the disk but that the log does not name is shown on its own,
+for example one that a command deleted; that can also have been you or another program, and the page says so. It
+also says what it could not see: time that AgathOS was not running, a folder it does not watch, two agents in one folder.
+*Ways back* shows the last Git commit from the start of the session and the command to compare with it. It restores nothing itself.
+
+It keeps little, on this computer only: the task (keys replaced by dots), the kind of each step, names of
+programs and files, and test results. Never the contents of files and never a full command. A recording is deleted after 14 days
+(your choice, never longer than the log), by you at any moment, and not made again after that. The local API and the agent tools
+have no way to it. When a session ends, the hash of its file goes into the event log, so a later change shows; that is a
+sign, not proof against a program that can write as you. Switch it off in Settings.
+
+![A session in the flight recorder](docs/flight.png)
+
+*The files of one session: what AgathOS saw on the disk next to what the agent wrote in its own log.*
+
 **Grok.** *Grok Build* (the `grok` command of xAI) is recognised on Windows and on a Mac, where the
 system shows the file behind the `grok` link instead of the name. AgathOS reads its settings and
 MCP servers (`config.toml`, also in a project's `.grok` folder), its hooks, its rules and skills,
@@ -400,6 +418,9 @@ on Apple chips and on Intel Macs, with or without a graphics card. Settings > Pe
 - **Big folders stay calm.** Scanning a large home folder is done in small pieces, so the window and the stop button keep
   answering. On Windows the list of programs and the network table are asked from Windows directly (a few
   milliseconds) instead of through the slow WMI commands.
+- **The flight recorder stays small.** Measured with made-up steps on a Linux machine with 2 cores (Node 22): 10,000 steps of
+  100 agents in 0.5 seconds, 1,000,000 steps of 10 agents in 22 seconds, no step lost, under 3 MB of memory and under
+  1.5 MB on the disk. Measure your own computer with `node test/bench-flight.js`.
 
 ## Windows and Mac
 
@@ -408,6 +429,7 @@ on Apple chips and on Intel Macs, with or without a graphics card. Settings > Pe
 | Agents, MCP servers, instruction files, keys, models | yes | yes |
 | Live process watching, intent engine, honesty check | yes | yes (`ps`) |
 | Open AI ports and connections | yes | yes (`netstat`, `lsof` as the way back) |
+| Flight recorder | yes | yes |
 | Worm watch (network sweeps) | yes | yes (`netstat`, `lsof` as the way back) |
 | Freeze, resume, stop an agent | yes | yes (signals) |
 | Autostart check and "turn off" | scheduled tasks | LaunchAgents (`launchctl`) |
@@ -419,6 +441,7 @@ on Apple chips and on Intel Macs, with or without a graphics card. Settings > Pe
 
 - Catching a determined, deceptive agent is an open research problem. AgathOS limits damage; it does not promise to catch everything.
 - Without Guard, file and network events are matched to agents by process tree and timing, not by kernel events.
+- The flight recorder puts a changed file down to a session by its folder and the time, not by the program that wrote it. Folders such as `node_modules`, `.git`, `dist` and `build` are not watched. For an agent without a log that AgathOS can read, only the programs it started are recorded.
 - Agents inside VS Code extensions (Cline, Copilot) share the editor's process; their actions are seen through files and config, not per process.
 - Freezing a process can leave a file or git lock half-written. Resume or stop it afterwards.
 - Codex transcripts compressed with zstd need a runtime with zstd support.

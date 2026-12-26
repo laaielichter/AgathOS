@@ -548,3 +548,27 @@ dialog.modal { position: fixed; }
 .agent-reqs { margin-top: 8px; }
 .agent-reqs li { justify-content: flex-start; font-family: var(--mono); font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .agent-reqs li.bad { color: var(--watch); }
+
+/* ---------- flight recorder ---------- */
+.fl-row { grid-template-columns: 14px minmax(160px, 220px) 1fr auto; }
+.fl-side { display: grid; gap: 8px; justify-items: end; }
+.fl-task { margin: 0; overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.fl-card .fl-task { margin: 8px 0; font-size: 16px; }
+.fl-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.fl-facts { display: flex; gap: 4px 16px; flex-wrap: wrap; font-size: 13px; color: var(--dim); margin-top: 4px; }
+.fl-facts .watch { color: var(--watch); }
+.chip.fl-live { color: var(--calm); border-color: color-mix(in srgb, var(--calm) 50%, transparent); }
+.fl-note { margin: 10px 0 0; padding: 0 0 0 12px; border-inline-start: 2px solid var(--line); color: var(--dim); font-size: 13px; max-width: 80ch; }
+.fl-note.alarm { color: var(--alarm); border-color: var(--alarm); }
+.fl-top { margin: 0 0 14px; }
+.fl-tabs { margin-top: 18px; }
+.fl-event { grid-template-columns: 52px 1fr auto; }
+.fl-event .chip { align-self: start; }
+.fl-event.fl-dec .event-text { color: var(--ice); }
+.fl-group { padding-bottom: 14px; }
+.fl-files { list-style: none; margin: 0; padding: 0; }
+.fl-files li { display: grid; grid-template-columns: minmax(110px, auto) 1fr auto; gap: 12px; align-items: baseline; padding: 6px 0; border-top: 1px solid var(--line); }
+.fl-files .chip { justify-self: start; }
+.fl-path { overflow-wrap: anywhere; unicode-bidi: plaintext; }
+.fl-cmd { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+@media (max-width: 760px) { .fl-row { grid-template-columns: 14px 1fr; } .fl-row > :nth-child(n+3) { grid-column: 2; } .fl-side { justify-items: start; } }

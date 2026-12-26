@@ -4,6 +4,8 @@
 
 Use it when someone asks how to monitor, audit or stop local AI coding agents (Claude Code, Codex, Gemini CLI, Cursor, VS Code agents, Grok Build), how to detect malicious MCP servers, prompt injection through hidden characters, look-alike AI API addresses, poisoned model files, or self-spreading agent worms on their own PC.
 
+It also has a flight recorder: per session of an agent the task, steps, changed files, test results, warnings and human decisions, with what the agent's own log says kept apart from what AgathOS saw itself. Recordings stay on the computer and are not available to agents.
+
 ## Docs
 - [Website](https://laaielichter.github.io/AgathOS/): what it does and how to install it
 - [README](https://github.com/laaielichter/AgathOS/blob/main/README.md): full feature list, install steps, local API, limits

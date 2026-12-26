@@ -28,6 +28,7 @@ const { LanScanWatch } = require('./worm');
 const links = require('./links');
 const boards = require('./boards');
 const copies = require('./copies');
+const { FlightRecorder } = require('./flight');
 
 const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
 const RANK = { calm: 0, watch: 1, alarm: 2 };
@@ -82,14 +83,23 @@ class Engine {
 
     this.intent = new IntentEngine(store, { onAlert: (a) => this.event(a) });
     this.procs = new ProcessWatch({
-      onAction: (a) => { this.intent.addAction(a); this.liveAction(a); this.maybeJudge(a.agentId); this.changed(); },
+      onAction: (a) => { this.intent.addAction(a); this.liveAction(a); this.flightProgram(a); this.maybeJudge(a.agentId); this.changed(); },
       onAgentStart: (info, initial) => this.agentStarted(info, initial),
       onAgentStop: (info) => this.agentStopped(info),
       onAlert: (a) => { this.event(a); if (a.agentId) this.intent.addSignal(a.agentId, { key: a.key, params: a.params, sev: a.sev, points: a.sev === 'alarm' ? 45 : 25 }); },
       onClone: (c) => this.cloneSeen(c),
     });
+    this.flight = new FlightRecorder({
+      dir: path.join(store.dir, 'flights'), state: store.state.flight,
+      enabled: () => this.store.settings.flight !== false,
+      days: () => Math.min(this.store.settings.flightDays, this.store.settings.logDays),
+      roots: () => this.store.settings.roots,
+      onEnd: ({ flight, files, hash }) => this.event({ key: 'flight.saved', sev: 'calm', watcher: 'proc', params: { name: this.agentName(flight.agentId), n: files }, agentId: flight.agentId, target: { type: 'flight', id: flight.id, hash } }, true),
+    });
     this.transcripts = new Transcripts({
       startedAt: this.startedAt,
+      onStep: (s, x) => this.flight.step(s, x),
+      onTest: (s, x) => this.flight.test(s, x),
       onAction: (a) => { this.intent.addAction(a); this.liveAction(a); if (!a.historic) this.maybeJudge(a.agentId); },
     });
     this.worm = new LanScanWatch({ onAlert: (a) => this.wormAlert(a) });
@@ -102,6 +112,7 @@ class Engine {
       onBoardFile: (f) => this.boardFileChanged(f),
       onMassDelete: (d) => this.massDelete(d).catch(() => {}),
       onActivity: (dir, deleted) => this.tel.file(U.shortPath(dir), deleted),
+      onFile: (file, type, gone) => this.flight.fileSeen(file, type, gone),
     });
   }
 
@@ -122,6 +133,7 @@ class Engine {
     this.timers = [];
     this.files.stop();
     this.downloads.stop();
+    this.flight.flush();
     clearTimeout(this._boardTimer);
     clearTimeout(this._copyTimer);
     U.ps.stop();
@@ -150,7 +162,8 @@ class Engine {
       net: once(() => this.pollNetwork()),
       // While the live view is open the network is checked more often, so new connections show up quickly.
       liveNet: once(async () => { if (this.liveWatching && Date.now() - this.lastNetPoll > 4000) await this.pollNetwork(); }),
-      transcripts: once(async () => { this.transcripts.poll(); }),
+      // The recorder looks right after the logs were read, so a file that changed can be put next to the step that changed it.
+      transcripts: once(async () => { try { this.transcripts.poll(); } finally { await this.flight.tick(); } }),
       minute: once(async () => { this.intent.tick(); this.intent.honestyCheck(this.transcripts.recent()); this.changed(); }),
       guard: once(() => this.pollGuard()),
       worm: once(() => this.pollWorm()),
@@ -213,6 +226,7 @@ class Engine {
   applyWatchers() {
     const s = this.store.settings;
     this.files.threshold = s.massDeleteThreshold;
+    this.flight.watching(!!s.realtime);
     if (s.realtime) {
       this.files.start(this.configPaths(), s.roots, this.boardWatch());
       if (s.downloadGuard) this.downloads.start(); else this.downloads.stop();
@@ -685,6 +699,39 @@ class Engine {
     this.changed();
   }
 
+  // ---------- flight recorder ----------
+  // A program that an agent started. For an agent that keeps a log AgathOS can read, it confirms a step of that log.
+  flightProgram(a) {
+    if (!a || a.source !== 'process') return;
+    const root = this.procs.roots.get(a.rootPid);
+    this.flight.programSeen({ agentId: a.agentId, rootPid: a.rootPid, started: root ? root.started : 0, action: a.action, detail: a.detail, ts: a.ts, hasLog: this.transcripts.roots().some((r) => r.agentId === a.agentId) });
+  }
+
+  // For the window only: a recording is not part of the local API or of the agent tools.
+  flightList() {
+    return { on: this.store.settings.flight !== false, days: Math.min(this.store.settings.flightDays, this.store.settings.logDays),
+      items: this.flight.list(this.store.events).map((f) => ({ ...f, agent: this.agentName(f.agentId) })) };
+  }
+
+  flightView(id) {
+    const f = this.flight.view(String(id), this.store.events);
+    return f ? { ...f, agent: this.agentName(f.agentId) } : null;
+  }
+
+  // The recorder was switched on or off in Settings.
+  flightSwitched() {
+    this.flight.switched(this.store.settings.flight !== false);
+    this.store.saveState();
+  }
+
+  // A person deletes one recording, or (without an id) all of them.
+  flightDelete(id) {
+    const n = id === undefined ? this.flight.clear() : this.flight.remove(String(id)) ? 1 : 0;
+    this.store.saveState();
+    if (n) this.event({ key: 'flight.deleted', sev: 'calm', watcher: 'proc', params: { n } }, true);
+    return { ok: n > 0, n };
+  }
+
   // A step of an agent for the live log: what it did, in the words of the audit log.
   liveAction(a) {
     if (!a || a.historic || !a.agentId) return;
@@ -887,6 +934,7 @@ class Engine {
   }
 
   agentStopped(info) {
+    if (info.agent.root && !this.procs.runningAgents().some((r) => r.agent.id === info.agent.id)) this.flight.agentGone(info.agent.id);
     if (info.agent.root) this.event({ key: 'agent.stopped', sev: 'calm', watcher: 'proc', params: { name: info.agent.name }, agentId: info.agent.id }, true);
     this.changed();
   }
@@ -990,32 +1038,33 @@ class Engine {
     }
     if (r.done.length) {
       this.paused.set(agentId, { pids: r.done, at: Date.now() });
-      this.event({ key: why === 'massDelete' ? 'pause.autoFrozen' : 'pause.frozen', sev: 'watch', watcher: 'proc', params: { name: this.agentName(agentId), n: r.done.length }, agentId });
+      this.event({ key: why === 'massDelete' ? 'pause.autoFrozen' : 'pause.frozen', sev: 'watch', watcher: 'proc', params: { name: this.agentName(agentId), n: r.done.length, by: why }, agentId });
     }
     this.changed(true);
     return { ok: r.done.length > 0, n: r.done.length };
   }
 
-  async resumeAgent(agentId) {
+  // by: who asked for it (user, tray, hotkey, api, fix, auto ...). It goes into the event, so the flight recorder can tell a person from a program.
+  async resumeAgent(agentId, by = 'user') {
     const p = this.paused.get(agentId);
     if (!p) return { ok: false };
     await pause.resume(p.pids);
     if (this.guardState.running) await guard.procOp('resume', p.pids);
     this.paused.delete(agentId);
-    this.event({ key: 'pause.resumed', sev: 'calm', watcher: 'proc', params: { name: this.agentName(agentId) }, agentId });
+    this.event({ key: 'pause.resumed', sev: 'calm', watcher: 'proc', params: { name: this.agentName(agentId), by }, agentId });
     this.changed(true);
     return { ok: true };
   }
 
-  async killAgent(agentId) {
+  async killAgent(agentId, by = 'user') {
     const roots = this.procs.runningAgents().filter((r) => r.agent.id === agentId);
     // Frozen processes must be resumed before they can exit cleanly.
-    if (this.paused.has(agentId)) await this.resumeAgent(agentId);
+    if (this.paused.has(agentId)) await this.resumeAgent(agentId, by);
     for (const r of roots) {
       const res = await pause.kill(r.proc.p, r.proc.n, this.procs.treeOf(r.proc.p));
       if (!res.ok && this.guardState.running) await guard.procOp('kill', [r.proc.p]);
     }
-    this.event({ key: 'pause.killed', sev: 'watch', watcher: 'proc', params: { name: this.agentName(agentId) }, agentId });
+    this.event({ key: 'pause.killed', sev: 'watch', watcher: 'proc', params: { name: this.agentName(agentId), by }, agentId });
     setTimeout(() => this.pollProcesses().catch(() => {}), 800);
     return { ok: roots.length > 0 };
   }
@@ -1027,21 +1076,21 @@ class Engine {
       const r = await this.freezeAgent(id, source);
       if (r.ok) n += r.n;
     }
-    this.event({ key: 'pause.all', sev: 'watch', watcher: 'proc', params: { n } });
+    this.event({ key: 'pause.all', sev: 'watch', watcher: 'proc', params: { n, by: source } });
     this.changed(true);
     return { ok: true, n };
   }
 
-  async resumeAll() {
+  async resumeAll(by = 'user') {
     this.pausedAll = false;
-    for (const id of [...this.paused.keys()]) await this.resumeAgent(id);
-    this.event({ key: 'pause.allResumed', sev: 'calm', watcher: 'proc', params: {} });
+    for (const id of [...this.paused.keys()]) await this.resumeAgent(id, by);
+    this.event({ key: 'pause.allResumed', sev: 'calm', watcher: 'proc', params: { by } });
     this.changed(true);
     return { ok: true };
   }
 
   // Firewall through Guard.
-  async blockAgent(agentId, on = true) {
+  async blockAgent(agentId, on = true, by = 'user') {
     if (!this.guardState.running) return { ok: false, needGuard: true };
     const exes = new Set(this.procs.runningAgents().filter((r) => r.agent.id === agentId).map((r) => r.proc.e).filter(Boolean));
     let ok = false;
@@ -1050,7 +1099,7 @@ class Engine {
       if (r && r.ok) { ok = true; if (on) this.blocked.set(exe, agentId); else this.blocked.delete(exe); }
     }
     const shared = [...exes].some((e) => /\\(node|python|pythonw|bun|deno)\.exe$/i.test(e));
-    this.event({ key: on ? (shared ? 'fw.blockedShared' : 'fw.blocked') : 'fw.unblocked', sev: on ? 'watch' : 'calm', watcher: 'net', params: { name: this.agentName(agentId) }, agentId });
+    this.event({ key: on ? (shared ? 'fw.blockedShared' : 'fw.blocked') : 'fw.unblocked', sev: on ? 'watch' : 'calm', watcher: 'net', params: { name: this.agentName(agentId), by }, agentId });
     this.changed(true);
     return { ok, shared };
   }

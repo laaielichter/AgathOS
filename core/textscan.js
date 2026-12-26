@@ -144,6 +144,16 @@ function findSecrets(text) {
   return dedupe(found);
 }
 
+// The same text with every key and password in it replaced by dots, for a place where the text is kept (the flight recorder).
+const ASSIGNED = /\b(pass(?:word|wd|phrase)?|secret|token|api[_-]?key|access[_-]?key|wachtwoord)(["']?\s*(?:[:=]|\bis\b)\s*["']?)([^\s"',;]{4,})/gi;
+function redact(text) {
+  let s = stripHidden(String(text == null ? '' : text));
+  for (const p of SECRET_PATTERNS) s = s.replace(p.re, '••••');
+  return s.replace(NAMED_KEY, (m, _n, v) => (isPlaceholder(v) ? m : m.replace(v, () => '••••')))
+    .replace(ASSIGNED, (_m, name, sep) => `${name}${sep}••••`)
+    .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^\s/@:]+:[^\s/@]+@/gi, '$1••••@');
+}
+
 const mask = (v) => (v.length <= 12 ? '••••' : v.slice(0, 6) + '…' + v.slice(-3));
 function dedupe(list) {
   const seen = new Set();
@@ -271,4 +281,4 @@ function checkText(text) {
   return { sev: r.sev, reasons: r.reasons, secrets: r.secrets, decoded: h && h.decoded ? h.decoded : '', length: [...s].length, removed: [...s].length - [...clean].length, clean };
 }
 
-module.exports = { hiddenUnicode, injectionPhrases, findSecrets, scanText, stripHidden, checkText, lines };
+module.exports = { hiddenUnicode, injectionPhrases, findSecrets, redact, scanText, stripHidden, checkText, lines };

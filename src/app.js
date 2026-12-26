@@ -4,7 +4,7 @@
   const A = window.agathos;
   const $ = (id) => document.getElementById(id);
   const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
-  const VIEWS = ['overview', 'live', 'agents', 'ai', 'mcp', 'files', 'models', 'network', 'check', 'log', 'settings'];
+  const VIEWS = ['overview', 'live', 'agents', 'ai', 'mcp', 'files', 'models', 'network', 'check', 'flight', 'log', 'settings'];
   const RANK = { calm: 0, watch: 1, alarm: 2 };
 
   let snap = null;
@@ -17,7 +17,7 @@
   let mode = 'advanced';          // advanced (default) | simple
   let welcomed = true;
   let fresh = false;              // a scan just finished with findings: the fix panel pulses once
-  const SIMPLE_VIEWS = ['overview', 'agents', 'ai', 'check', 'log', 'settings'];
+  const SIMPLE_VIEWS = ['overview', 'agents', 'ai', 'check', 'flight', 'log', 'settings'];
   let lastBeat = 0;
   const seenEvents = new Set();
   let firstEvents = true;
@@ -387,7 +387,7 @@
         h('div', { class: 'event-who', text: [t(`w.${e.watcher}.name`), agent ? agent.name : null].filter(Boolean).join(' · ') }),
         actions.length ? h('div', { class: 'event-actions' }, actions.map((a) => h('button', { class: `btn-small ${a.cls || ''}`, type: 'button', text: a.label, onclick: a.fn }))) : null));
   }
-  const QUIET = new Set(['app.started', 'agent.stopped']);
+  const QUIET = new Set(['app.started', 'agent.stopped', 'flight.saved', 'flight.deleted']);
   function renderEvents() {
     $('eventsTitle').textContent = t('events.title');
     const list = snap ? snap.events.filter((e) => !QUIET.has(e.key)).slice(0, 10) : [];
@@ -1196,6 +1196,113 @@
     fill($('logRows'), list.length ? list.map(eventItem) : h('li', { class: 'rows-empty', text: t('empty') }));
   }
 
+  // ---------- flight recorder: what an agent did in a session, to look back at ----------
+  // The recordings are asked for when this page is open (at most every three seconds); they are not part of the state that is pushed.
+  const fl = { list: null, id: null, one: null, tab: 'time', at: 0, busy: false };
+  async function loadFlight(force) {
+    if (!A.flights || fl.busy || (!force && Date.now() - fl.at < 3000)) return;
+    fl.busy = true;
+    try {
+      const list = await A.flights();
+      if (list && list.items) fl.list = list;
+      const id = fl.id;
+      const one = id ? await A.flight(id) : null;
+      if (id === fl.id) { fl.one = one && one.id ? one : null; if (id && !fl.one) fl.id = null; }
+    } catch (_) { /* the next round tries again */ }
+    fl.at = Date.now();
+    fl.busy = false;
+    if (view === 'flight') drawFlight();
+  }
+  function renderFlight() { drawFlight(); loadFlight(); }
+  const day = (ts) => { const d = new Date(ts); try { return d.toLocaleDateString(lang, { day: 'numeric', month: 'short' }); } catch (_) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; } };
+  const span = (f) => `${day(f.start)} ${clock(f.start)} – ${day(f.last) === day(f.start) ? '' : day(f.last) + ' '}${clock(f.end || f.last)}`;
+  const flightState = (f) => h('span', { class: `chip${f.live ? ' fl-live' : ''}`, text: f.live ? t('fl.recording') : t('fl.ended') });
+  function flightFacts(f, warnings, decisions) {
+    return h('div', { class: 'fl-facts' },
+      h('span', { text: t('fl.nFiles', { n: f.nFiles }) }),
+      f.nTests ? h('span', { class: f.nFailed ? 'watch' : '', text: t('fl.nTests', { n: f.nTests, f: f.nFailed }) }) : null,
+      warnings ? h('span', { class: 'watch', text: t('fl.nWarn', { n: warnings }) }) : null,
+      decisions ? h('span', { text: t('fl.nDec', { n: decisions }) }) : null);
+  }
+  async function deleteFlight(id) {
+    const r = await A.flightDelete(id);
+    if (!r || !r.ok) return;
+    toast(t('fl.deleted'));
+    fl.id = null; fl.one = null;
+    loadFlight(true);
+  }
+  function openFlight(id) { fl.id = id; fl.one = null; fl.tab = 'time'; $('main').scrollTop = 0; loadFlight(true); }
+  function drawFlight() {
+    const body = $('flightBody');
+    if (fl.id && fl.one) { drawFlightOne(body, fl.one); return; }
+    const l = fl.list;
+    const items = (l && l.items) || [];
+    const off = !!(snap && snap.settings && snap.settings.flight === false);
+    fill(body,
+      off ? h('p', { class: 'fl-note', text: t('fl.off') }) : null,
+      items.length ? h('ul', { class: 'rows' }, items.map((f) => h('li', { class: 'row fl-row' },
+        h('span', { class: `dot ${f.warnings ? 'watch' : 'calm'}` }),
+        h('div', null, h('div', { class: 'row-name', text: f.agent }), h('div', { class: 'row-where', text: span(f) })),
+        h('div', null, h('div', { class: 'fl-task', text: f.task || t('fl.noTask') }), h('div', { class: 'row-where', text: f.cwd }), flightFacts(f, f.warnings, f.decisions)),
+        h('div', { class: 'fl-side' }, flightState(f), btn(t('fl.look'), () => openFlight(f.id)))))) : off || !l ? null : h('div', { class: 'live-empty', text: t('fl.none') }),
+      items.length ? h('div', { class: 'row-actions' }, btn(t('fl.deleteAll'), () => deleteFlight(), 'danger')) : null);
+  }
+  const SRC = { both: 'fl.src.both', log: 'fl.src.log', seen: 'fl.src.seen' };
+  function flightNotes(f) {
+    const out = [];
+    if (f.sealed === false) out.push(['alarm', t('fl.broken')]);
+    if (f.kind === 'proc') out.push(['', t('fl.note.proc')]);
+    for (const [a, b] of (f.gaps || []).slice(-5)) out.push(['', t('fl.note.gap', { a: clock(a), b: clock(b) })]);
+    if (f.partial) out.push(['', t('fl.note.partial')]);
+    if (f.kind === 'log' && !f.watched) out.push(['', t('fl.note.folder')]);
+    if (f.shared) out.push(['', t('fl.note.shared')]);
+    if (f.twin) out.push(['', t('fl.note.twin')]);
+    if (f.dropped || f.filesMore) out.push(['', t('fl.note.more', { s: f.dropped, f: f.filesMore })]);
+    return out.map(([c, x]) => h('p', { class: `fl-note ${c}`, text: x }));
+  }
+  function flightTime(f) {
+    const rows = [
+      ...f.steps.map((x) => ({ ts: x.ts, el: () => h('div', null, h('p', { class: 'event-text', text: `${capital(t('act.' + x.action))}${x.n > 1 ? ` ×${x.n}` : ''}` }), x.what ? h('div', { class: 'event-who', text: x.what }) : null), chip: x.src === 'log' ? null : t(SRC[x.src]) })),
+      ...f.tests.map((x) => ({ ts: x.ts + 1, cls: x.ok ? 'calm' : 'watch', el: () => h('div', null, h('p', { class: 'event-text', text: t(x.ok ? 'fl.testOk' : 'fl.testBad') }), x.w ? h('div', { class: 'event-who', text: x.w }) : null) })),
+      ...f.events.map((x) => ({ ts: x.ts, cls: x.decision ? 'fl-dec' : x.sev, el: () => h('div', null, h('p', { class: 'event-text', text: tp(x.key, x.params) }), x.by ? h('div', { class: 'event-who', text: t('fl.by', { who: t('fl.by.' + x.by) }) }) : null) })),
+    ].sort((a, b) => b.ts - a.ts);
+    const shown = rows.slice(0, fl.all ? rows.length : 200);
+    return [h('ol', { class: 'events events-full' }, shown.length ? shown.map((r) => h('li', { class: `event fl-event ${r.cls || 'calm'}` }, h('span', { class: 'event-time', text: clock(r.ts) }), r.el(), r.chip ? h('span', { class: 'chip', text: r.chip }) : null)) : h('li', { class: 'rows-empty', text: t('empty') })),
+      rows.length > shown.length ? h('div', { class: 'row-actions' }, btn(t('fl.showAll', { n: rows.length }), () => { fl.all = true; drawFlight(); })) : null];
+  }
+  function flightFiles(f) {
+    if (!f.files.length) return h('div', { class: 'live-empty', text: t('empty') });
+    return ['seen', 'both', 'log'].map((src) => {
+      const list = f.files.filter((x) => x.src === src);
+      if (!list.length) return null;
+      return h('section', { class: 'set-group fl-group' }, h('h2', { text: `${t(SRC[src])} (${list.length})` }), src === 'seen' ? h('p', { class: 'set-note', text: t('fl.seenNote') }) : null,
+        h('ul', { class: 'fl-files' }, list.slice(0, 500).map((x) => h('li', null, h('span', { class: `chip${x.op === 'gone' ? ' bad' : ''}`, text: t('fl.op.' + x.op) }), h('span', { class: 'fl-path', text: x.path }), h('span', { class: 'event-time', text: clock(x.last) })))));
+    });
+  }
+  function flightBack(f) {
+    const g = f.git;
+    const cmd = g && g.commit ? `git diff ${g.commit.slice(0, 12)}` : '';
+    return h('section', { class: 'set-group fl-group' },
+      g && g.commit ? [h('p', { text: t('fl.git', { c: g.commit.slice(0, 7), b: g.branch || '-' }) }), h('p', { class: 'set-note', text: t('fl.gitHow') }),
+        h('div', { class: 'fl-cmd' }, h('code', { class: 'code', dir: 'ltr', text: cmd }), btn(t('fl.copy'), () => copyOut(cmd))), h('p', { class: 'set-note', text: t('fl.gitWarn') })]
+        : h('p', { text: t('fl.noGit') }),
+      f.agentId === 'claude-code' ? h('p', { text: t('fl.rewind') }) : null);
+  }
+  function drawFlightOne(body, f) {
+    const warnings = f.events.filter((e) => !e.decision).length;
+    const tabs = [['time', flightTime], ['files', flightFiles], ['back', flightBack]];
+    fill(body,
+      h('div', { class: 'row-actions fl-top' }, btn(t('fl.back'), () => { fl.id = null; fl.one = null; fl.all = false; drawFlight(); }),
+        f.log && A.reveal ? btn(t('fl.openLog'), () => A.reveal(f.log)) : null, btn(t('fl.delete'), () => deleteFlight(f.id), 'danger')),
+      h('article', { class: 'card fl-card' },
+        h('div', { class: 'fl-head' }, h('h2', { class: 'card-name', text: f.agent }), flightState(f)),
+        h('p', { class: 'fl-task', text: f.task || t('fl.noTask') }),
+        h('div', { class: 'card-meta' }, h('span', { text: span(f) }), f.cwd ? h('span', { text: f.cwd }) : null),
+        flightFacts(f, warnings, f.events.length - warnings), flightNotes(f)),
+      h('div', { class: 'tabs fl-tabs', role: 'tablist' }, tabs.map(([id]) => h('button', { class: `tab${fl.tab === id ? ' is-active' : ''}`, type: 'button', role: 'tab', 'aria-selected': fl.tab === id ? 'true' : 'false', onclick: () => { fl.tab = id; drawFlight(); } }, h('span', { text: t('fl.tab.' + id) }), id === 'files' ? h('span', { class: 'n', text: String(f.files.length) }) : null))),
+      tabs.find(([id]) => id === fl.tab)[1](f));
+  }
+
   // ---------- settings ----------
   function sw(on, fn) { return h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', onclick: fn }); }
   async function save(patch) { if (!A.settings) return; await A.settings(patch); toast(t('set.saved')); }
@@ -1305,6 +1412,8 @@
         setRow(startupLabel(), sw(s.startWithWindows, () => save({ startWithWindows: !s.startWithWindows }))),
         setRow(t('set.tray'), sw(s.closeToTray, () => save({ closeToTray: !s.closeToTray }))),
         setRow(t('set.logDays'), num(s.logDays, 1, 365, 'logDays', t('set.days')), null, 'adv'),
+        setRow(t('nav.flight'), sw(s.flight !== false, () => save({ flight: s.flight === false })), t('set.flightDesc')),
+        setRow(t('set.flightDays'), num(s.flightDays || 14, 1, 365, 'flightDays', t('set.days')), null, 'adv'),
         setRow(t('report.save'), btn(t('report.save'), async () => { const r = await A.saveReport(); if (r && r.ok) toast(t('report.saved')); }), t('report.desc')),
         setRow(t('set.verify'), btn(t('set.verify'), async () => { const r = await A.verifyLog(); modal(t('set.verify'), r.ok ? t('set.verifyOk', { n: r.lines }) : t('set.verifyBad', { n: r.line })); }), null, 'adv')));
   }
@@ -1736,6 +1845,7 @@
     if (view === 'files') renderFiles();
     if (view === 'models') renderModels();
     if (view === 'network') renderNetwork();
+    if (view === 'flight') renderFlight();
     if (view === 'log') renderLog();
     if (view === 'check') renderCheck();
     renderUpdate();

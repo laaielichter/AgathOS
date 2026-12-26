@@ -232,6 +232,22 @@
     L.since = L.seq;
     liveCb.forEach((f) => f(v));
   };
+  // Flight recorder: two made-up sessions.
+  const FS = (min, action, what, src, n) => ({ ts: m(min), end: m(min), action, what: what || '', n: n || 1, src: src || 'log' });
+  const FF = (path, op, src, min) => ({ path, op, src, n: src === 'seen' ? 0 : 1, first: m(min), last: m(min) });
+  const demoFlights = [
+    { id: 'aaaaaaaaaaa1', kind: 'log', agentId: 'claude-code', agent: 'Claude Code', task: 'Read the README of this repo from GitHub and set up the project', cwd: '~\\projects\\demo', start: m(26), last: m(1), end: 0, live: true, sealed: null,
+      nFiles: 5, nTests: 1, nFailed: 1, nSteps: 31, partial: false, watched: true, shared: false, twin: false, gaps: [], dropped: 0, filesMore: 0, temp: 1, programs: 9, log: 'C:\\Users\\you\\.claude\\projects\\demo\\s.jsonl',
+      git: { commit: '4f1c2ab90de34f1c2ab90de34f1c2ab90de34f1c', branch: 'main' }, tests: [{ ts: m(8), w: 'npm test', ok: false }],
+      steps: [FS(25, 'READ_FILE', '', 'log', 14), FS(22, 'READ_UNTRUSTED', 'github.com'), FS(18, 'EXEC_SHELL', 'git clone', 'both'), FS(14, 'INSTALL_PKG', 'npm install', 'both'), FS(11, 'WRITE_FILE', 'src/config.ts', 'log', 3), FS(8, 'TEST_RUN', 'npm test', 'both'), FS(5, 'EXEC_SHELL', 'rm', 'both'), FS(1, 'READ_SENSITIVE', '.env')],
+      files: [FF('old/notes.md', 'gone', 'seen', 5), FF('package-lock.json', 'changed', 'seen', 14), FF('README.md', 'changed', 'both', 10), FF('src/config.ts', 'changed', 'both', 11), FF('src/setup.ts', 'added', 'both', 11)],
+      events: [{ ts: m(26), key: 'flag.dangerous', params: { agent: 'Claude Code', flag: '--dangerously-skip-permissions' }, sev: 'watch', decision: false, by: '' }, { ts: m(7), key: 'pause.frozen', params: { name: 'Claude Code', n: 4 }, sev: 'watch', decision: true, by: 'you' }, { ts: m(6), key: 'pause.resumed', params: { name: 'Claude Code' }, sev: 'calm', decision: true, by: 'you' }] },
+    { id: 'aaaaaaaaaaa2', kind: 'log', agentId: 'codex', agent: 'Codex CLI', task: 'Fix the date bug in utils.ts', cwd: '~\\projects\\site', start: m(190), last: m(150), end: m(150), live: false, sealed: true,
+      nFiles: 2, nTests: 2, nFailed: 0, nSteps: 12, partial: false, watched: false, shared: false, twin: false, gaps: [[m(190), m(176)]], dropped: 0, filesMore: 0, temp: 0, programs: 3, log: 'C:\\Users\\you\\.codex\\sessions\\r.jsonl', git: null,
+      tests: [{ ts: m(160), w: 'npm test', ok: true }, { ts: m(152), w: 'npm test', ok: true }],
+      steps: [FS(188, 'READ_FILE', '', 'log', 8), FS(170, 'WRITE_FILE', 'src/utils.ts', 'log', 2), FS(160, 'TEST_RUN', 'npm test', 'both'), FS(152, 'TEST_RUN', 'npm test', 'both')],
+      files: [FF('src/utils.test.ts', 'changed', 'log', 168), FF('src/utils.ts', 'changed', 'log', 170)], events: [] },
+  ];
   window.agathos = {
     version: 'demo', platform: /mac/.test(location.hash) ? 'darwin' : 'win32',
     snapshot: () => Promise.resolve(JSON.parse(JSON.stringify(snap))),
@@ -294,6 +310,9 @@
       const sev = reasons.some((r) => r.sev === 'alarm') ? 'alarm' : reasons.length ? 'watch' : 'calm';
       return Promise.resolve({ sev, reasons, decoded, secrets: keys.map((k) => ({ kind: 'Anthropic', masked: k.slice(0, 6) + '…' + k.slice(-3) })), length: [...text].length, removed: [...text].length - [...clean].length, clean });
     },
+    flights: () => Promise.resolve({ on: true, days: 14, items: demoFlights.map(({ steps, files, events, tests, ...f }) => ({ ...f, warnings: events.filter((e) => !e.decision).length, decisions: events.filter((e) => e.decision).length })) }),
+    flight: (id) => Promise.resolve(demoFlights.find((f) => f.id === id) || null),
+    flightDelete: (id) => { for (let i = demoFlights.length - 1; i >= 0; i--) if (!id || demoFlights[i].id === id) demoFlights.splice(i, 1); return ok({ n: 1 }); },
     agentTokens: () => Promise.resolve({
       keys: demoKeys.map((k) => ({ ...k })), max: 20, port: 47612,
       ownerFile: 'C:\\Users\\you\\AppData\\Roaming\\AgathOS\\data\\api-token.txt',

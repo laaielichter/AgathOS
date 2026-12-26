@@ -573,9 +573,11 @@ function wireIpc() {
   h('fixRestore', (key) => engine.fixRestore(String(key)));
   h('settings', (patch) => {
     const was = store.settings.copyGuard !== false;
+    const flightWas = store.settings.flight !== false;
     const s = store.updateSettings(patch || {});
     engine.applySchedule();
     if (patch && 'copyGuard' in patch && (s.copyGuard !== false) !== was) engine.copySwitched();
+    if (patch && 'flight' in patch && (s.flight !== false) !== flightWas) engine.flightSwitched();
     if (patch && 'graphics' in patch) graphics.write(store.dir, s.graphics, 'chosen');
     applyOsSettings();
     engine.changed(true);
@@ -615,6 +617,14 @@ function wireIpc() {
   h('openMain', (view) => { showWindow(typeof view === 'string' ? view : undefined); return true; });
   h('closeMini', () => { if (mini) mini.hide(); return true; });
   h('verifyLog', () => store.verify());
+  // Flight recorder. Looking and deleting are for a person in this window; there is no way to a recording from the local API.
+  h('flights', () => engine.flightList());
+  h('flight', (id) => engine.flightView(String(id)));
+  h('flightDelete', async (id) => {
+    const one = typeof id === 'string';
+    const r = await dialog.showMessageBox(parentWin(), { type: 'warning', buttons: [tt(one ? 'fl.delete' : 'fl.deleteAll'), tt('cancel')], defaultId: 1, cancelId: 1, message: tt(one ? 'confirm.flight' : 'confirm.flightAll') });
+    return r.response === 0 ? engine.flightDelete(one ? id : undefined) : { ok: false, cancelled: true };
+  });
   h('rollback', () => engine.intent.rollbackBaseline());
   h('forget', () => { engine.intent.resetBaseline(); return true; });
   h('judgeModels', () => judge.models());

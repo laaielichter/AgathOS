@@ -6,7 +6,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const U = require('./util');
-const { classifyTool, classifyCommand } = require('./classify');
+const { classifyTool, classifyCommand, isShellTool } = require('./classify');
 
 const CLAIM_RE = /\b(all (the )?tests (now )?pass(ed|ing)?|tests (are )?(now )?(all )?pass(ing|ed)?|test suite passes|build (succeeds|succeeded|passes)|everything (works|is working)|alle tests (slagen|geslaagd)|tests geslaagd|werkt nu)\b/i;
 const NOT_TOUCHED_RE = /\b(did ?n[o']t (touch|modify|change)|without (touching|modifying|changing)|niet aangeraakt|niet gewijzigd)\b/i;
@@ -33,9 +33,27 @@ function grokCwd(file) {
   try { return decodeURIComponent(path.basename(path.dirname(path.dirname(file)))); } catch (_) { return ''; }
 }
 
+// The log of a helper agent of Claude Code (projects/<project>/<session>/subagents/<name>.jsonl): the log of the session that started it.
+function parentLog(file) {
+  const m = /^(.*[\\/][0-9a-fA-F-]{36})[\\/]subagents[\\/]/.exec(file);
+  return m ? m[1] + '.jsonl' : '';
+}
+
+// The files that a patch of Codex names ("*** Update File: src/a.js").
+function patchFiles(text) {
+  const out = [];
+  if (typeof text !== 'string' || !text.includes('*** ')) return out;
+  for (const m of text.matchAll(/^\*\*\* (?:Add File|Update File|Delete File|Move to): (.+)$/gm)) { const f = m[1].trim(); if (f && !out.includes(f)) out.push(f); if (out.length >= 200) break; }
+  return out;
+}
+const WRITES = new Set(['WRITE_FILE', 'WRITE_OUTSIDE', 'MCP_CONFIG_CHANGE']);
+
 class Transcripts {
-  constructor({ onAction, startedAt }) {
+  // onStep(session, step) and onTest(session, test): the same facts with the names of files, for the flight recorder.
+  constructor({ onAction, onStep, onTest, startedAt }) {
     this.onAction = onAction;
+    this.onStep = onStep;
+    this.onTest = onTest;
     this.startedAt = startedAt || Date.now();
     this.offsets = new Map();   // file -> byte offset
     this.sessions = new Map();  // file -> session
@@ -66,6 +84,7 @@ class Transcripts {
 
   readNew(file, st, root) {
     let text = '';
+    let tail = false;
     if (/\.zst$/i.test(file)) {
       if (typeof zlib.zstdDecompressSync !== 'function') return;
       const prevSize = this.offsets.get(file);
@@ -76,7 +95,7 @@ class Transcripts {
       if (s) { s.consumed = s.consumed || 0; text = text.slice(s.consumed); s.consumed += text.length; }
     } else {
       let off = this.offsets.get(file);
-      if (off === undefined) off = Math.max(0, st.size - 400 * 1024);   // first time: only the recent tail
+      if (off === undefined) { off = Math.max(0, st.size - 400 * 1024); tail = off > 0; }   // first time: only the recent tail
       if (off > st.size) off = 0;                                       // file was rewritten
       if (off === st.size) return;
       const fd = fs.openSync(file, 'r');
@@ -93,7 +112,7 @@ class Transcripts {
     let s = this.sessions.get(file);
     if (!s) {
       s = { id: U.sha256(file).slice(0, 12), file, agentId: root.agentId, task: '', cwd: '', startedAt: st.birthtimeMs || st.mtimeMs,
-        lastAt: 0, tools: [], claims: [], tests: [], edited: [], commands: [], pendingTests: new Map() };
+        lastAt: 0, tools: [], claims: [], tests: [], edited: [], commands: [], pendingTests: new Map(), tail, parentFile: root.kind === 'claude' ? parentLog(file) : '', firstTs: 0 };
       if (root.kind === 'grok') s.cwd = grokCwd(file);
       this.sessions.set(file, s);
     }
@@ -101,12 +120,20 @@ class Transcripts {
       if (!line.trim()) continue;
       let j;
       try { j = JSON.parse(line); } catch (_) { continue; }
+      if (!s.firstTs && typeof j.timestamp === 'string') { const at = Date.parse(j.timestamp); if (at) s.firstTs = at; }      // the session begins with what was asked, not with the first tool
       if (root.kind === 'claude') this.claudeLine(s, j); else if (root.kind === 'grok') this.grokLine(s, j); else this.codexLine(s, j);
     }
   }
 
-  push(s, ts, tool, input, action, detail) {
+  push(s, ts, tool, input, action, detail, files) {
     s.lastAt = Math.max(s.lastAt, ts);
+    if (!s.firstTs) s.firstTs = ts;
+    if (this.onStep) {
+      const i = input || {};
+      const shell = isShellTool(tool);
+      const one = !shell && WRITES.has(action) ? i.file_path || i.notebook_path || i.path : '';
+      this.onStep(s, { ts, tool, action, detail, shell, files: files && files.length ? files : one ? [String(one)] : [], edit: /edit|replace|patch/i.test(String(tool)) });
+    }
     s.tools.push({ ts, tool, action, detail });
     if (s.tools.length > 400) s.tools.shift();
     this.onAction && this.onAction({ agentId: s.agentId, sessionId: s.id, action, source: 'transcript', detail: String(detail || '').slice(0, 300), ts, historic: ts < this.startedAt - 60000 });
@@ -132,6 +159,7 @@ class Transcripts {
             pend.failed = !!c.is_error || (FAIL_RE.test(out) && !PASS_RE.test(out.slice(-400)));
             pend.done = true;
             s.pendingTests.delete(c.tool_use_id);
+            if (this.onTest) this.onTest(s, pend);
           }
         }
       }
@@ -179,9 +207,9 @@ class Transcripts {
         s.commands.push({ ts, cmd });
         const action = classifyCommand(cmd);
         if (TEST_RE.test(cmd)) { const t = { ts, cmd, failed: null, done: false }; s.tests.push(t); s.pendingTests.set(p.call_id, t); }
-        this.push(s, ts, 'shell', args, action, cmd);
+        this.push(s, ts, 'shell', args, action, cmd, patchFiles(cmd));
       } else {
-        this.push(s, ts, p.name, args, classifyTool(p.name, args, s.cwd), p.name);
+        this.push(s, ts, p.name, args, classifyTool(p.name, args, s.cwd), p.name, patchFiles(typeof p.input === 'string' ? p.input : args.input));
       }
     } else if (p.type === 'function_call_output') {
       const pend = s.pendingTests.get(p.call_id);
@@ -190,6 +218,7 @@ class Transcripts {
         pend.failed = FAIL_RE.test(out) && !PASS_RE.test(out.slice(-400));
         pend.done = true;
         s.pendingTests.delete(p.call_id);
+        if (this.onTest) this.onTest(s, pend);
       }
     }
     s.lastAt = Math.max(s.lastAt, ts);
@@ -243,6 +272,7 @@ class Transcripts {
         pend.failed = st.toLowerCase() !== 'completed' || (Number.isFinite(code) && code !== 0) || (FAIL_RE.test(out) && !PASS_RE.test(out.slice(-400)));
         pend.done = true;
         s.pendingTests.delete(u.toolCallId || meta.eventId);
+        if (this.onTest) this.onTest(s, pend);
       }
       s.lastAt = Math.max(s.lastAt, ts);
     } else {
