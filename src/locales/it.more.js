@@ -800,6 +800,30 @@
     "ctl.help": "Il programma potrebbe avere più permessi di AgathOS. Chiudilo tu o terminalo nella gestione attività del sistema.",
     "ctl.allPartial": "Processi che non è stato possibile congelare e che continuano: {n}.",
     "ctl.allFrozen": "Processi ancora congelati: {n}. Riprova nella pagina Agenti.",
+
+    // work limits
+    "nav.limits": "Limiti di lavoro",
+    "lim.sub": "Scegli dove possono lavorare gli agenti e quali cartelle devono lasciare stare.",
+    "lim.protect": "Cartelle protette",
+    "lim.protectDesc": "Qui gli agenti non hanno niente da fare, nemmeno leggere. Per esempio i tuoi documenti e le foto.",
+    "lim.work": "Cartelle di lavoro",
+    "lim.workDesc": "Scegline una o più: gli agenti dovrebbero scrivere solo qui. Lascia vuoto per non avere limiti. Una cartella di lavoro dentro una protetta resta permessa.",
+    "lim.none": "Nessuna scelta.",
+    "lim.freeze": "Congela l'agente",
+    "lim.freezeDesc": "Quando prova a cambiare qualcosa in una cartella protetta. Poi decidi tu se può continuare.",
+    "lim.cover": "Che cosa fa per ogni agente",
+    "lim.coverDesc": "Un limite vale quanto ciò che l'agente lascia vedere ad AgathOS. Uno script che nasconde un percorso non si nota.",
+    "lim.c.before": "Rifiutato prima",
+    "lim.c.after": "Avviso dopo",
+    "lim.c.none": "Non visibile",
+    "lim.d.before": "Chiede ad AgathOS prima di ogni passo. Un passo in una cartella protetta viene rifiutato.",
+    "lim.d.after": "AgathOS vede i suoi passi poco dopo. Può avvisare e congelare, non impedire.",
+    "lim.d.none": "Lavora dentro un altro programma o su un altro computer. AgathOS non vede i suoi passi.",
+    "lim.plugin": "Claude Code può essere rifiutato prima: installa il plugin di AgathOS e dagli una chiave (Impostazioni, accesso degli agenti).",
+    "limit.write": "{agent} voleva modificare qualcosa nella cartella protetta {dir}",
+    "limit.read": "{agent} voleva guardare nella cartella protetta {dir}",
+    "limit.outside": "{agent} voleva scrivere fuori dalle tue cartelle di lavoro: {dir}",
+    "limit.refused": "{agent} è stato rifiutato: {dir} è protetta",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.it, d);

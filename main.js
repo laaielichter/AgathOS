@@ -632,19 +632,25 @@ function wireIpc() {
   h('guardUninstall', async () => { const ok = await guard.uninstall(); engine.guardState = { installed: guard.installed(), enabled: true, running: false, sysmon: false, elevated: false, seq: 0 }; if (ok) engine.guardReset(); engine.changed(true); return { ok }; });
   // On or off without removing it (Windows asks for permission each time). Only from the window; there is no other way in.
   h('guardSwitch', async (on) => { if (process.platform !== 'win32') return { ok: false, unsupported: true }; return engine.guardSwitch(!!on); });
-  h('addFolder', async (kind) => {
+  const LISTS = { models: 'modelDirs', protect: 'protect', work: 'work' };
+  const listOf = (kind) => (Object.prototype.hasOwnProperty.call(LISTS, kind) ? LISTS[kind] : 'roots');
+  h('addFolder', async (kind, idea) => {
+    // A folder that AgathOS proposed itself needs no window to choose it in; any other name from the page is not taken.
+    if (kind === 'protect' && typeof idea === 'string' && engine.limitIdeas().includes(idea)) { store.updateSettings({ protect: [...store.settings.protect, idea] }); engine.changed(true); return store.settings; }
     const r = await dialog.showOpenDialog(parentWin(), { properties: ['openDirectory'] });
     if (r.canceled || !r.filePaths[0]) return store.settings;
-    const key = kind === 'models' ? 'modelDirs' : 'roots';
+    const key = listOf(kind);
     const list = [...new Set([...store.settings[key], r.filePaths[0]])];
     store.updateSettings({ [key]: list });
     engine.applySchedule();
+    engine.changed(true);
     return store.settings;
   });
   h('removeFolder', (kind, p) => {
-    const key = kind === 'models' ? 'modelDirs' : 'roots';
+    const key = listOf(kind);
     store.updateSettings({ [key]: store.settings[key].filter((x) => x !== p) });
     engine.applySchedule();
+    engine.changed(true);
     return store.settings;
   });
   h('liveWatch', (on, since) => { setLiveWatching(on === true, Number(since) || 0); return true; });

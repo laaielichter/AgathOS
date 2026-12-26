@@ -741,6 +741,30 @@
     "ctl.help": "Puede que el programa tenga más permisos que AgathOS. Ciérralo tú o finalízalo en el administrador de tareas del sistema.",
     "ctl.allPartial": "Procesos que no se pudieron congelar y siguen activos: {n}.",
     "ctl.allFrozen": "Procesos aún congelados: {n}. Inténtalo de nuevo en la página Agentes.",
+
+    // work limits
+    "nav.limits": "Límites de trabajo",
+    "lim.sub": "Elige dónde pueden trabajar los agentes y qué carpetas no deben tocar.",
+    "lim.protect": "Carpetas protegidas",
+    "lim.protectDesc": "Los agentes no tienen nada que hacer aquí, ni siquiera leer. Por ejemplo, tus documentos y fotos.",
+    "lim.work": "Carpetas de trabajo",
+    "lim.workDesc": "Elige una o varias y los agentes solo deberían escribir aquí. Déjalo vacío para no poner límite. Una carpeta de trabajo dentro de una protegida sigue permitida.",
+    "lim.none": "Ninguna elegida todavía.",
+    "lim.freeze": "Congelar el agente",
+    "lim.freezeDesc": "Cuando intenta cambiar algo en una carpeta protegida. Después decides tú si puede seguir.",
+    "lim.cover": "Qué hace esto con cada agente",
+    "lim.coverDesc": "Un límite vale lo que el agente deja ver a AgathOS. Un script que oculta una ruta no se nota.",
+    "lim.c.before": "Rechazado antes",
+    "lim.c.after": "Aviso después",
+    "lim.c.none": "No se ve",
+    "lim.d.before": "Pregunta a AgathOS antes de cada paso. Un paso en una carpeta protegida se rechaza.",
+    "lim.d.after": "AgathOS ve sus pasos un momento después. Puede avisar y congelar, no impedir.",
+    "lim.d.none": "Trabaja dentro de otro programa o en otro ordenador. AgathOS no ve sus pasos.",
+    "lim.plugin": "A Claude Code se le puede rechazar antes: instala el plugin de AgathOS y dale una clave (Ajustes, acceso de agentes).",
+    "limit.write": "{agent} quiso cambiar algo en la carpeta protegida {dir}",
+    "limit.read": "{agent} quiso mirar en la carpeta protegida {dir}",
+    "limit.outside": "{agent} quiso escribir fuera de tus carpetas de trabajo: {dir}",
+    "limit.refused": "{agent} fue rechazado: {dir} está protegida",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.es, d);

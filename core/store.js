@@ -17,6 +17,9 @@ const DEFAULT_SETTINGS = {
   fullScanHours: 6,           // scheduled full scan
   roots: [],                  // project folders to watch (filled on first start)
   modelDirs: [],              // model folders to scan (filled on first start)
+  protect: [],                // work limits: folders that agents must stay out of (core/limits.js)
+  work: [],                   // work limits: the only folders agents should write in (empty: no such limit)
+  limitFreeze: false,         // freeze an agent that goes for something in a protected folder
   notify: 'notify',           // log | notify | ask
   notifyLevel: 'alarm',       // pop-ups for: alarm (danger only) | watch (danger and attention)
   quietHours: { on: false, from: '22:00', to: '08:00' },   // only critical danger comes through
@@ -54,9 +57,10 @@ function sanitize(s) {
     const n = Number(s[k]);
     s[k] = Number.isFinite(n) ? Math.min(hi, Math.max(lo, Math.round(n))) : DEFAULT_SETTINGS[k];
   }
-  for (const k of ['roots', 'modelDirs']) s[k] = Array.isArray(s[k]) ? s[k].filter((x) => typeof x === 'string' && x) : [];
+  for (const k of ['roots', 'modelDirs', 'protect', 'work']) s[k] = Array.isArray(s[k]) ? s[k].filter((x) => typeof x === 'string' && x) : [];
   s.powerSave = s.powerSave !== false;
   s.flight = s.flight !== false;
+  s.limitFreeze = s.limitFreeze === true;
   s.graphics = s.graphics === 'software' ? 'software' : 'auto';
   s.effects = s.effects === 'full' || s.effects === 'low' ? s.effects : 'auto';
   return s;
@@ -94,6 +98,7 @@ class Store {
     s.copyBase = s.copyBase && typeof s.copyBase === 'object' && s.copyBase.n && typeof s.copyBase.n === 'object' ? s.copyBase : { at: 0, n: {} };   // Copy Guard: in how many places each long text stood at the last full look
     s.cloneLog = Array.isArray(s.cloneLog) ? s.cloneLog.filter((c) => c && typeof c === 'object').slice(-50) : [];   // Copy Guard: agents that started copies of themselves
     s.flight = s.flight && typeof s.flight === 'object' && !Array.isArray(s.flight) ? s.flight : {};   // flight recorder: recordings a person deleted, so that they are not made again
+    s.asked = s.asked && typeof s.asked === 'object' && !Array.isArray(s.asked) ? s.asked : {};   // agent id -> when it last asked AgathOS before a step
     s.guardOff = s.guardOff === true;  // Guard is installed but you switched it off (it stays off after a restart)
     s.firstRun = s.firstRun !== false;
     s.updateSlot = Number.isFinite(s.updateSlot) ? s.updateSlot : 0;                      // the last 23:00 (Dutch time) that got its update check

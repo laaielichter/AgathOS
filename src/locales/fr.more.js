@@ -741,6 +741,30 @@
     "ctl.help": "Le programme a peut-être plus de droits qu’AgathOS. Fermez-le vous-même ou arrêtez-le dans le gestionnaire de tâches de votre système.",
     "ctl.allPartial": "Processus impossibles à geler, qui continuent : {n}.",
     "ctl.allFrozen": "Processus encore gelés : {n}. Réessayez sur la page Agents.",
+
+    // work limits
+    "nav.limits": "Limites de travail",
+    "lim.sub": "Choisissez où les agents peuvent travailler et quels dossiers ils doivent laisser tranquilles.",
+    "lim.protect": "Dossiers protégés",
+    "lim.protectDesc": "Les agents n’ont rien à faire ici, même pas pour lire. Par exemple vos documents et photos.",
+    "lim.work": "Dossiers de travail",
+    "lim.workDesc": "Choisissez-en un ou plusieurs, et les agents ne devraient écrire qu’ici. Laissez vide pour aucune limite. Un dossier de travail dans un dossier protégé reste autorisé.",
+    "lim.none": "Aucun choisi.",
+    "lim.freeze": "Geler l’agent",
+    "lim.freezeDesc": "Quand il veut modifier quelque chose dans un dossier protégé. Vous décidez ensuite s’il peut continuer.",
+    "lim.cover": "Ce que cela fait pour chaque agent",
+    "lim.coverDesc": "Une limite ne vaut que par ce que l’agent laisse voir à AgathOS. Un script qui cache un chemin passe inaperçu.",
+    "lim.c.before": "Refusé avant",
+    "lim.c.after": "Alerte après coup",
+    "lim.c.none": "Non vu",
+    "lim.d.before": "Il demande à AgathOS avant chaque étape. Une étape dans un dossier protégé est refusée.",
+    "lim.d.after": "AgathOS voit ses étapes un peu après. Il peut alerter et geler, pas empêcher.",
+    "lim.d.none": "Il travaille dans un autre programme ou sur un autre ordinateur. AgathOS ne voit pas ses étapes.",
+    "lim.plugin": "Claude Code peut être refusé avant : installez le plugin AgathOS et donnez-lui une clé (Réglages, accès des agents).",
+    "limit.write": "{agent} a voulu modifier quelque chose dans le dossier protégé {dir}",
+    "limit.read": "{agent} a voulu regarder dans le dossier protégé {dir}",
+    "limit.outside": "{agent} a voulu écrire hors de vos dossiers de travail : {dir}",
+    "limit.refused": "{agent} a été refusé : {dir} est protégé",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.fr, d);

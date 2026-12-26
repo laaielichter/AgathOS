@@ -4,7 +4,7 @@
   const A = window.agathos;
   const $ = (id) => document.getElementById(id);
   const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
-  const VIEWS = ['overview', 'live', 'agents', 'ai', 'mcp', 'files', 'models', 'network', 'check', 'flight', 'log', 'settings'];
+  const VIEWS = ['overview', 'live', 'agents', 'ai', 'mcp', 'files', 'models', 'network', 'check', 'limits', 'flight', 'log', 'settings'];
   const RANK = { calm: 0, watch: 1, alarm: 2 };
 
   let snap = null;
@@ -17,7 +17,7 @@
   let mode = 'advanced';          // advanced (default) | simple
   let welcomed = true;
   let fresh = false;              // a scan just finished with findings: the fix panel pulses once
-  const SIMPLE_VIEWS = ['overview', 'agents', 'ai', 'check', 'flight', 'log', 'settings'];
+  const SIMPLE_VIEWS = ['overview', 'agents', 'ai', 'check', 'limits', 'flight', 'log', 'settings'];
   let lastBeat = 0;
   const seenEvents = new Set();
   let firstEvents = true;
@@ -1210,6 +1210,25 @@
     fill($('logRows'), list.length ? list.map(eventItem) : h('li', { class: 'rows-empty', text: t('empty') }));
   }
 
+  // ---------- work limits: folders to stay out of, folders to write in, and what that really does for each agent ----------
+  const COVER = { before: 'calm', after: 'watch', none: 'idle' };
+  function renderLimits() {
+    if (!snap) return;
+    const s = snap.settings;
+    const L = snap.limits || { cover: [], ideas: [] };
+    const base = (p) => String(p).split(/[\\/]/).filter(Boolean).pop() || p;
+    const group = (kind, list) => h('section', { class: 'set-group fl-group' }, h('h2', { text: t('lim.' + kind) }), h('p', { class: 'set-note', text: t(`lim.${kind}Desc`) }),
+      (list || []).length ? folders(list, kind) : h('p', { class: 'row-where', text: t('lim.none') }),
+      h('div', { class: 'row-actions' }, btn(t('set.add'), () => A.addFolder(kind), 'fix'), kind === 'protect' ? (L.ideas || []).map((d) => btn(`+ ${base(d)}`, () => A.addFolder('protect', d))) : null));
+    fill($('limitsBody'),
+      group('protect', s.protect), group('work', s.work),
+      h('section', { class: 'set-group' }, setRow(t('lim.freeze'), sw(s.limitFreeze === true, () => save({ limitFreeze: s.limitFreeze !== true })), t('lim.freezeDesc'))),
+      h('section', { class: 'set-group fl-group' }, h('h2', { text: t('lim.cover') }), h('p', { class: 'set-note', text: t('lim.coverDesc') }),
+        L.cover.length ? h('ul', { class: 'lim-cover' }, L.cover.map((c) => h('li', null, h('span', { class: `dot ${COVER[c.cover]}` }), h('div', null, h('div', { class: 'row-name', text: c.name }), h('div', { class: 'row-where', text: t('lim.d.' + c.cover) })),
+          h('span', { class: 'chip', text: t('lim.c.' + c.cover) })))) : h('p', { class: 'row-where', text: t('empty') }),
+        L.cover.some((c) => c.id === 'claude-code' && c.cover !== 'before') ? h('p', { class: 'fl-note', text: t('lim.plugin') }) : null));
+  }
+
   // ---------- flight recorder: what an agent did in a session, to look back at ----------
   // The recordings are asked for when this page is open (at most every three seconds); they are not part of the state that is pushed.
   const fl = { list: null, id: null, one: null, tab: 'time', at: 0, busy: false };
@@ -1859,6 +1878,7 @@
     if (view === 'files') renderFiles();
     if (view === 'models') renderModels();
     if (view === 'network') renderNetwork();
+    if (view === 'limits') renderLimits();
     if (view === 'flight') renderFlight();
     if (view === 'log') renderLog();
     if (view === 'check') renderCheck();

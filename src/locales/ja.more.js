@@ -741,6 +741,30 @@
     "ctl.help": "このプログラムは AgathOS より高い権限で動いている可能性があります。自分で閉じるか、システムのタスク管理で終了してください。",
     "ctl.allPartial": "凍結できず動き続けているプロセス: {n}。",
     "ctl.allFrozen": "まだ凍結中のプロセス: {n}。エージェントのページでもう一度お試しください。",
+
+    // work limits
+    "nav.limits": "作業範囲",
+    "lim.sub": "エージェントが作業してよい場所と、触れてはいけないフォルダーを選びます。",
+    "lim.protect": "保護するフォルダー",
+    "lim.protectDesc": "エージェントは読むことも含めて立ち入り禁止です。たとえば書類や写真。",
+    "lim.work": "作業フォルダー",
+    "lim.workDesc": "一つ以上選ぶと、エージェントはここだけに書き込むべきとみなします。空なら制限なし。保護フォルダー内の作業フォルダーは許可されます。",
+    "lim.none": "まだ選ばれていません。",
+    "lim.freeze": "エージェントを凍結",
+    "lim.freezeDesc": "保護フォルダーの中を変えようとしたとき。続けてよいかは、その後あなたが決めます。",
+    "lim.cover": "各エージェントでの効果",
+    "lim.coverDesc": "制限の強さは、エージェントが AgathOS に何を見せるかで決まります。パスを隠すスクリプトには気づけません。",
+    "lim.c.before": "事前に拒否",
+    "lim.c.after": "事後に警告",
+    "lim.c.none": "見えない",
+    "lim.d.before": "各ステップの前に AgathOS に確認します。保護フォルダーへの操作は拒否されます。",
+    "lim.d.after": "AgathOS は少し後に操作を見ます。警告と凍結はできますが、防ぐことはできません。",
+    "lim.d.none": "別のプログラムの中か、別のコンピューターで動きます。AgathOS には操作が見えません。",
+    "lim.plugin": "Claude Code は事前に拒否できます。AgathOS プラグインを入れてキーを渡してください（設定、エージェントのアクセス）。",
+    "limit.write": "{agent} が保護フォルダー {dir} の中を変更しようとしました",
+    "limit.read": "{agent} が保護フォルダー {dir} の中を見ようとしました",
+    "limit.outside": "{agent} が作業フォルダーの外に書き込もうとしました: {dir}",
+    "limit.refused": "{agent} を拒否しました: {dir} は保護されています",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.ja, d);

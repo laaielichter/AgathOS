@@ -113,6 +113,18 @@ turns green when Guard is installed and running.
 
 *The Live page: what happens on this PC right now, in plain words.*
 
+**Work limits.** On the *Work limits* page you choose *protected folders*, where agents have no business, not even to read, and
+*work folders*, the only places they should write in. A work folder inside a protected folder stays allowed. How strong a
+limit is depends on the agent, and the page says it for each one:
+
+- **Refused beforehand**: an agent that asks AgathOS before each step. Claude Code does that with the [AgathOS plugin](docs/agents.md) and a key.
+- **Warning afterwards**: AgathOS reads the step a moment later in the agent's log, or in the command line of a program it starts. It
+  can warn and, if you switch that on, freeze the agent. It cannot prevent the step.
+- **Not seen**: agents inside an editor or on another computer.
+
+AgathOS compares the paths an agent writes down. A script that builds a path while it runs, or a link that points somewhere else, is not
+noticed. Nothing is limited until you choose a folder, and no program or agent can change the choice through AgathOS.
+
 **Flight recorder.** The *Flight recorder* page looks back at each session of an agent: the task, the steps, the files
 that changed, the tests and how they ended, the warnings, and who paused, resumed, stopped or approved it. It puts two
 sources next to each other and keeps them apart: the agent's own log (Claude Code, Codex, Grok Build) and what AgathOS saw
