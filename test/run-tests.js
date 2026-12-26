@@ -2424,6 +2424,7 @@ const themeTests = () => {
   await require('./xray-tests')({ ok, tmp, eng });
   await require('./copy-tests')({ ok, tmp, eng });
   await require('./flight-tests')({ ok, tmp });
+  await require('./stop-tests')({ ok, tmp });
   await require('./plugin-tests')({ ok, tmp, eng });
   await require('./native-tests')({ ok });
   await require('./live-os')({ ok, say: console.log });

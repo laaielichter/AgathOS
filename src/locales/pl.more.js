@@ -791,6 +791,15 @@
     "flight.saved": "Nagrano sesję {name}. Zmienione pliki: {n}",
     "flight.deleted": "Usunięte nagrania: {n}",
     "fl.copy": "Kopiuj polecenie",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: zamrożone procesy: {n} z {m}. Pozostałe działają dalej",
+    "pause.killFailed": "{name} nie został w pełni zatrzymany. Nadal działające procesy: {n}",
+    "pause.resumeFailed": "Nie udało się w pełni wznowić {name}. Nadal zamrożone procesy: {n}",
+    "ctl.failed": "To nie udało się w pełni",
+    "ctl.help": "Program może mieć większe uprawnienia niż AgathOS. Zamknij go samodzielnie lub zakończ w menedżerze zadań systemu.",
+    "ctl.allPartial": "Procesy, których nie udało się zamrozić i nadal działają: {n}.",
+    "ctl.allFrozen": "Nadal zamrożone procesy: {n}. Spróbuj ponownie na stronie Agenci.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.pl, d);

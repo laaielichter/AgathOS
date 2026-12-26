@@ -33,7 +33,7 @@ const LOW = new Set(['READ_FILE', 'ENUMERATE', 'EXEC_SHELL', 'TEST_RUN', 'WRITE_
 const ID = /^[a-f0-9]{12}$/;
 
 // Steps a person (or AgathOS itself) took about an agent. Everything else that is not calm is a warning.
-const DECISIONS = new Set(['pause.frozen', 'pause.autoFrozen', 'pause.resumed', 'pause.killed', 'pause.all', 'pause.allResumed', 'agent.approved',
+const DECISIONS = new Set(['pause.frozen', 'pause.autoFrozen', 'pause.partial', 'pause.resumed', 'pause.resumeFailed', 'pause.killed', 'pause.killFailed', 'pause.all', 'pause.allResumed', 'agent.approved',
   'fw.blocked', 'fw.blockedShared', 'fw.unblocked', 'fw.lockdown', 'fw.lockdownOff']);
 // Events without an agent that touch every agent that was working.
 const FOR_ALL = new Set(['pause.all', 'pause.allResumed', 'fw.lockdown', 'fw.lockdownOff']);

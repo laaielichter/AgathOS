@@ -732,6 +732,15 @@
     "flight.saved": "Sesi {name} direkam. File yang berubah: {n}",
     "flight.deleted": "Rekaman dihapus: {n}",
     "fl.copy": "Salin perintah",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: {n} dari {m} proses dibekukan. Yang lain tetap berjalan",
+    "pause.killFailed": "{name} belum berhenti sepenuhnya. Proses yang masih berjalan: {n}",
+    "pause.resumeFailed": "{name} tidak bisa dilanjutkan sepenuhnya. Proses yang masih beku: {n}",
+    "ctl.failed": "Itu tidak berhasil sepenuhnya",
+    "ctl.help": "Program ini mungkin punya hak lebih besar daripada AgathOS. Tutup sendiri, atau akhiri di pengelola tugas sistemmu.",
+    "ctl.allPartial": "Proses yang tidak bisa dibekukan dan tetap berjalan: {n}.",
+    "ctl.allFrozen": "Proses yang masih beku: {n}. Coba lagi di halaman Agen.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.id, d);

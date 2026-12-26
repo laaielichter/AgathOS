@@ -791,6 +791,15 @@
     "flight.saved": "Сеанс {name} записано. Змінені файли: {n}",
     "flight.deleted": "Видалено записів: {n}",
     "fl.copy": "Копіювати команду",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: заморожено процесів: {n} з {m}. Решта працює далі",
+    "pause.killFailed": "{name} зупинено не повністю. Ще працюють процеси: {n}",
+    "pause.resumeFailed": "{name} не вдалося повністю відновити. Ще заморожені процеси: {n}",
+    "ctl.failed": "Це вдалося не повністю",
+    "ctl.help": "Можливо, програма має більше прав, ніж AgathOS. Закрийте її самі або завершіть у диспетчері завдань вашої системи.",
+    "ctl.allPartial": "Процеси, які не вдалося заморозити і які працюють далі: {n}.",
+    "ctl.allFrozen": "Ще заморожені процеси: {n}. Спробуйте знову на сторінці агентів.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.uk, d);

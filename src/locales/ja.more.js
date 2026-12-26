@@ -732,6 +732,15 @@
     "flight.saved": "{name} のセッションを記録しました。変更されたファイル: {n}",
     "flight.deleted": "削除した記録: {n}",
     "fl.copy": "コマンドをコピー",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: {m} 個中 {n} 個のプロセスを凍結しました。残りは動き続けています",
+    "pause.killFailed": "{name} は完全には停止していません。まだ動いているプロセス: {n}",
+    "pause.resumeFailed": "{name} を完全には再開できませんでした。まだ凍結中のプロセス: {n}",
+    "ctl.failed": "完全にはできませんでした",
+    "ctl.help": "このプログラムは AgathOS より高い権限で動いている可能性があります。自分で閉じるか、システムのタスク管理で終了してください。",
+    "ctl.allPartial": "凍結できず動き続けているプロセス: {n}。",
+    "ctl.allFrozen": "まだ凍結中のプロセス: {n}。エージェントのページでもう一度お試しください。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.ja, d);

@@ -52,8 +52,25 @@ async function kill(rootPid, name, tree = []) {
   return { ok: out != null };
 }
 
+// Is this program still there? Signal 0 only asks, it does nothing to the program. "Not allowed" means that it is there.
+function alive(pid) {
+  if (!(pid > 0)) return false;
+  try { process.kill(pid, 0); return true; } catch (e) { return e.code === 'EPERM'; }
+}
+
+// Wait until these programs are gone, at most `ms`. Gives the ones that are still there. (A Mac gets 2.5 seconds to stop by itself first.)
+async function stillThere(pids, ms = 4000) {
+  const end = Date.now() + ms;
+  let left = pids.filter(alive);
+  while (left.length && Date.now() < end) {
+    await new Promise((r) => setTimeout(r, 200));
+    left = left.filter(alive);
+  }
+  return left;
+}
+
 function parseResults(out) {
   return String(out || '').split(/\r?\n/).map((l) => l.match(/^(\d+)=(-?\d+)/)).filter((m) => m && m[2] === '0').map((m) => +m[1]);
 }
 
-module.exports = { suspend, resume, kill, PROTECTED };
+module.exports = { suspend, resume, kill, alive, stillThere, PROTECTED };

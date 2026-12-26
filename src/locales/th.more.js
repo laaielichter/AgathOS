@@ -791,6 +791,15 @@
     "flight.saved": "บันทึกเซสชันของ {name} แล้ว ไฟล์ที่เปลี่ยน: {n}",
     "flight.deleted": "การบันทึกที่ลบ: {n}",
     "fl.copy": "คัดลอกคำสั่ง",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: หยุดชั่วคราวแล้ว {n} จาก {m} โปรเซส ที่เหลือยังทำงานอยู่",
+    "pause.killFailed": "{name} ยังหยุดไม่สมบูรณ์ โปรเซสที่ยังทำงานอยู่: {n}",
+    "pause.resumeFailed": "{name} ทำงานต่อได้ไม่สมบูรณ์ โปรเซสที่ยังถูกแช่แข็ง: {n}",
+    "ctl.failed": "ไม่สำเร็จทั้งหมด",
+    "ctl.help": "โปรแกรมอาจมีสิทธิ์มากกว่า AgathOS ปิดโปรแกรมเอง หรือสิ้นสุดโปรแกรมในตัวจัดการงานของระบบ",
+    "ctl.allPartial": "โปรเซสที่แช่แข็งไม่ได้และยังทำงานอยู่: {n}",
+    "ctl.allFrozen": "โปรเซสที่ยังถูกแช่แข็ง: {n} ลองอีกครั้งในหน้าเอเจนต์",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.th, d);

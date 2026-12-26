@@ -732,6 +732,15 @@
     "flight.saved": "Sitzung von {name} aufgezeichnet. Geänderte Dateien: {n}",
     "flight.deleted": "Gelöschte Aufzeichnungen: {n}",
     "fl.copy": "Befehl kopieren",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: {n} von {m} Prozessen eingefroren. Die anderen laufen weiter",
+    "pause.killFailed": "{name} wurde nicht vollständig beendet. Noch laufende Prozesse: {n}",
+    "pause.resumeFailed": "{name} konnte nicht vollständig fortgesetzt werden. Noch eingefrorene Prozesse: {n}",
+    "ctl.failed": "Das hat nicht ganz geklappt",
+    "ctl.help": "Das Programm hat vielleicht mehr Rechte als AgathOS. Schließe es selbst oder beende es in der Prozessverwaltung deines Systems.",
+    "ctl.allPartial": "Prozesse, die sich nicht einfrieren ließen und weiterlaufen: {n}.",
+    "ctl.allFrozen": "Noch eingefrorene Prozesse: {n}. Versuche es auf der Seite Agenten erneut.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.de, d);

@@ -732,6 +732,15 @@
     "flight.saved": "已记录 {name} 的会话。更改的文件：{n}",
     "flight.deleted": "已删除的记录：{n}",
     "fl.copy": "复制命令",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}：{m} 个进程中已冻结 {n} 个，其余仍在运行",
+    "pause.killFailed": "{name} 没有完全停止。仍在运行的进程：{n}",
+    "pause.resumeFailed": "{name} 未能完全恢复。仍被冻结的进程：{n}",
+    "ctl.failed": "没有完全成功",
+    "ctl.help": "该程序的权限可能高于 AgathOS。请自行关闭它，或在系统的任务管理器中结束它。",
+    "ctl.allPartial": "无法冻结且仍在运行的进程：{n}。",
+    "ctl.allFrozen": "仍被冻结的进程：{n}。请在智能体页面重试。",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.zh, d);

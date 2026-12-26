@@ -732,6 +732,15 @@
     "flight.saved": "Session de {name} enregistrée. Fichiers modifiés : {n}",
     "flight.deleted": "Enregistrements supprimés : {n}",
     "fl.copy": "Copier la commande",
+
+    // the stop button: what really happened
+    "pause.partial": "{name} : {n} processus gelés sur {m}. Les autres continuent",
+    "pause.killFailed": "{name} n’est pas complètement arrêté. Processus encore actifs : {n}",
+    "pause.resumeFailed": "{name} n’a pas pu reprendre complètement. Processus encore gelés : {n}",
+    "ctl.failed": "Cela n’a pas entièrement fonctionné",
+    "ctl.help": "Le programme a peut-être plus de droits qu’AgathOS. Fermez-le vous-même ou arrêtez-le dans le gestionnaire de tâches de votre système.",
+    "ctl.allPartial": "Processus impossibles à geler, qui continuent : {n}.",
+    "ctl.allFrozen": "Processus encore gelés : {n}. Réessayez sur la page Agents.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.fr, d);

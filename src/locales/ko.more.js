@@ -732,6 +732,15 @@
     "flight.saved": "{name} 세션을 기록했습니다. 바뀐 파일: {n}",
     "flight.deleted": "삭제한 기록: {n}",
     "fl.copy": "명령 복사",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: 프로세스 {m}개 중 {n}개를 동결했습니다. 나머지는 계속 실행됩니다",
+    "pause.killFailed": "{name}이(가) 완전히 중지되지 않았습니다. 아직 실행 중인 프로세스: {n}",
+    "pause.resumeFailed": "{name}을(를) 완전히 재개하지 못했습니다. 아직 동결된 프로세스: {n}",
+    "ctl.failed": "완전히 되지는 않았습니다",
+    "ctl.help": "프로그램의 권한이 AgathOS보다 높을 수 있습니다. 직접 닫거나 시스템의 작업 관리자에서 종료하세요.",
+    "ctl.allPartial": "동결하지 못해 계속 실행되는 프로세스: {n}.",
+    "ctl.allFrozen": "아직 동결된 프로세스: {n}. 에이전트 페이지에서 다시 시도하세요.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.ko, d);

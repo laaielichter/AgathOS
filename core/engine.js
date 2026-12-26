@@ -1036,20 +1036,31 @@ class Engine {
       const g = await guard.procOp('suspend', missing);
       if (g && g.done) r = { ok: true, done: r.done.concat(g.done) };
     }
+    // What was not frozen and is still there keeps running: that is said, not hidden behind "frozen".
+    const left = pids.filter((p) => !r.done.includes(p) && pause.alive(p));
+    if (left.length) this.event({ key: 'pause.partial', sev: 'watch', watcher: 'proc', params: { name: this.agentName(agentId), n: r.done.length, m: r.done.length + left.length, by: why }, agentId });
     if (r.done.length) {
       this.paused.set(agentId, { pids: r.done, at: Date.now() });
       this.event({ key: why === 'massDelete' ? 'pause.autoFrozen' : 'pause.frozen', sev: 'watch', watcher: 'proc', params: { name: this.agentName(agentId), n: r.done.length, by: why }, agentId });
     }
     this.changed(true);
-    return { ok: r.done.length > 0, n: r.done.length };
+    return { ok: r.done.length > 0, n: r.done.length, left: left.length, m: r.done.length + left.length };
   }
 
   // by: who asked for it (user, tray, hotkey, api, fix, auto ...). It goes into the event, so the flight recorder can tell a person from a program.
   async resumeAgent(agentId, by = 'user') {
     const p = this.paused.get(agentId);
     if (!p) return { ok: false };
-    await pause.resume(p.pids);
-    if (this.guardState.running) await guard.procOp('resume', p.pids);
+    let done = (await pause.resume(p.pids)).done || [];
+    if (this.guardState.running) { const g = await guard.procOp('resume', p.pids); if (g && g.done) done = done.concat(g.done); }
+    // A program that could not be woken up stays in the list, so the button to try again stays too.
+    const left = p.pids.filter((x) => !done.includes(x) && pause.alive(x));
+    if (left.length) {
+      this.paused.set(agentId, { pids: left, at: p.at });
+      this.event({ key: 'pause.resumeFailed', sev: 'watch', watcher: 'proc', params: { name: this.agentName(agentId), n: left.length, by }, agentId });
+      this.changed(true);
+      return { ok: false, left: left.length };
+    }
     this.paused.delete(agentId);
     this.event({ key: 'pause.resumed', sev: 'calm', watcher: 'proc', params: { name: this.agentName(agentId), by }, agentId });
     this.changed(true);
@@ -1058,32 +1069,44 @@ class Engine {
 
   async killAgent(agentId, by = 'user') {
     const roots = this.procs.runningAgents().filter((r) => r.agent.id === agentId);
+    if (!roots.length) return { ok: false };
+    const { pids } = this.agentTree(agentId);
+    const born = new Map(pids.map((p) => [p, (this.procs.procs.get(p) || {}).t]));
     // Frozen processes must be resumed before they can exit cleanly.
     if (this.paused.has(agentId)) await this.resumeAgent(agentId, by);
     for (const r of roots) {
       const res = await pause.kill(r.proc.p, r.proc.n, this.procs.treeOf(r.proc.p));
       if (!res.ok && this.guardState.running) await guard.procOp('kill', [r.proc.p]);
     }
-    this.event({ key: 'pause.killed', sev: 'watch', watcher: 'proc', params: { name: this.agentName(agentId), by }, agentId });
+    // Look whether they are really gone. A number can be given to a new program, so what is left is compared with the program list too.
+    let left = await pause.stillThere(pids);
+    if (left.length && (await this.procs.poll().catch(() => false))) left = left.filter((p) => { const now = this.procs.procs.get(p); return now && (!now.t || !born.get(p) || now.t === born.get(p)); });
+    if (!left.length) this.paused.delete(agentId);
+    this.event({ key: left.length ? 'pause.killFailed' : 'pause.killed', sev: 'watch', watcher: 'proc', params: { name: this.agentName(agentId), ...(left.length ? { n: left.length } : {}), by }, agentId });
     setTimeout(() => this.pollProcesses().catch(() => {}), 800);
-    return { ok: roots.length > 0 };
+    this.changed(true);
+    return { ok: !left.length, left: left.length };
   }
 
   async pauseAll(source = 'user') {
     this.pausedAll = true;
     let n = 0;
+    let left = 0;
     for (const id of new Set(this.procs.runningAgents().map((r) => r.agent.id))) {
       const r = await this.freezeAgent(id, source);
       if (r.ok) n += r.n;
+      left += r.left || 0;
     }
     this.event({ key: 'pause.all', sev: 'watch', watcher: 'proc', params: { n, by: source } });
     this.changed(true);
-    return { ok: true, n };
+    return { ok: true, n, left };
   }
 
   async resumeAll(by = 'user') {
     this.pausedAll = false;
-    for (const id of [...this.paused.keys()]) await this.resumeAgent(id, by);
+    let left = 0;
+    for (const id of [...this.paused.keys()]) left += (await this.resumeAgent(id, by)).left || 0;
+    if (left) { this.changed(true); return { ok: false, left }; }      // each agent that is still frozen has its own line in the log
     this.event({ key: 'pause.allResumed', sev: 'calm', watcher: 'proc', params: { by } });
     this.changed(true);
     return { ok: true };

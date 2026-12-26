@@ -732,6 +732,15 @@
     "flight.saved": "Sessão de {name} gravada. Arquivos alterados: {n}",
     "flight.deleted": "Gravações excluídas: {n}",
     "fl.copy": "Copiar comando",
+
+    // the stop button: what really happened
+    "pause.partial": "{name}: {n} de {m} processos congelados. Os outros continuam",
+    "pause.killFailed": "{name} não foi totalmente parado. Processos ainda ativos: {n}",
+    "pause.resumeFailed": "{name} não pôde ser totalmente retomado. Processos ainda congelados: {n}",
+    "ctl.failed": "Não funcionou por completo",
+    "ctl.help": "O programa pode ter mais permissões que o AgathOS. Feche-o você mesmo ou encerre-o no gerenciador de tarefas do sistema.",
+    "ctl.allPartial": "Processos que não puderam ser congelados e continuam: {n}.",
+    "ctl.allFrozen": "Processos ainda congelados: {n}. Tente de novo na página Agentes.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.pt, d);
