@@ -113,6 +113,14 @@ turns green when Guard is installed and running.
 
 *The Live page: what happens on this PC right now, in plain words.*
 
+**Passport and privacy.** Every agent has a *Passport* (on its card): who made it, which version and program runs, whether it approves
+steps by itself, its MCP servers, what the work limits do for it, and what it did in the last two weeks. The privacy part tells where the AI
+runs by default, what can go along, and how often it read private data or sent something out. Every line says how AgathOS knows it: seen here,
+known but not measured, or not known. There is no overall mark, and AgathOS never claims to know what is inside the traffic of a program.
+
+**Two agents, one file.** When two sessions change the same file within a quarter of an hour, AgathOS says so: the last one may have
+written over the work of the first.
+
 **Work limits.** On the *Work limits* page you choose *protected folders*, where agents have no business, not even to read, and
 *work folders*, the only places they should write in. A work folder inside a protected folder stays allowed. How strong a
 limit is depends on the agent, and the page says it for each one:

@@ -459,13 +459,13 @@ class FlightRecorder {
   // ---------- on the disk ----------
   summary(f) {
     return { v: 1, id: f.id, kind: f.kind, agentId: f.agentId, task: f.task, cwd: f.cwd, start: f.start, last: f.last, end: f.end, why: f.why, savedAt: f.savedAt,
-      nFiles: f.nf + f.filesMore, nTests: f.tests.length, nFailed: f.tests.filter((t) => !t.ok).length, nSteps: Object.values(f.counts).reduce((a, b) => a + b, 0) };
+      nFiles: f.nf + f.filesMore, nTests: f.tests.length, nFailed: f.tests.filter((t) => !t.ok).length, nSteps: Object.values(f.counts).reduce((a, b) => a + b, 0), counts: { ...f.counts } };
   }
 
   save(f) {
     f.savedAt = this.now();
     const head = this.summary(f);
-    const { v, id, kind, agentId, task, cwd, start, last, end, why, savedAt, dirty, stopAt, nFiles, nTests, nFailed, nSteps, ...rest } = f;
+    const { v, id, kind, agentId, task, cwd, start, last, end, why, savedAt, dirty, stopAt, nFiles, nTests, nFailed, nSteps, counts, ...rest } = f;
     const txt = `${JSON.stringify(head)}\n${JSON.stringify(rest)}\n`;
     try {
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });

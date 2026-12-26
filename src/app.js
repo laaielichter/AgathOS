@@ -827,6 +827,7 @@
       }
       if (!run0 && a.dirs.length) body.push(field(t('card.where'), h('div', { class: 'field-value', text: a.dirs.join(', ') })));
       const btns = [];
+      if (A.passport) btns.push(btn(t('ps.open'), () => openPassport(a.id)));
       if (a.state !== 'calm') btns.push(btn(t('fix.why'), () => analyse({ name: a.name, where: run0 ? `PID ${run0.pid}` : '', sev: a.state, reasons: a.reasons, key: `agent:${a.id}` }, stepBy([`agent:${a.id}`, `manual:flag:${a.id}`]))));
       if (run0) {
         btns.push(a.paused ? h('button', { class: 'btn-small ice', type: 'button', text: t('btn.resume'), onclick: () => control('resume', a.id, a.name) })
@@ -840,6 +841,40 @@
         h('div', { class: 'card-body' }, body),
         btns.length ? h('div', { class: 'card-actions' }, btns) : null);
     }));
+  }
+
+  // ---------- passport: who made it, what it may do, what it did, where your words go ----------
+  const HOW = { seen: 'ps.how.seen', known: 'ps.how.known', none: 'ps.how.none' };
+  function psLine(x) {
+    const v = x.value;
+    switch (x.id) {
+      case 'maker': return [t('ps.maker'), v];
+      case 'version': return [t('card.version'), v];
+      case 'program': return [t('ps.program'), v];
+      case 'signer': return [t('card.signer'), v];
+      case 'free': return [t('ps.free'), v];
+      case 'noFree': return [t('ps.free'), t('ps.noFree')];
+      case 'mcp': return [t('nav.mcp'), v];
+      case 'noMcp': return [t('nav.mcp'), t('ps.noMcp')];
+      case 'limit': return [t('nav.limits'), t('lim.d.' + v)];
+      case 'sessions': return [t('ps.sessions'), String(v)];
+      case 'files': return [t('ps.files'), String(v)];
+      case 'last': return [t('ps.last'), `${day(v)} ${clock(v)}`];
+      case 'where': return [t('ps.where'), t('ps.where.' + v)];
+      case 'address': return [t('ps.address'), v];
+      case 'goes': return [t('ps.goes'), t('ps.goes.' + v)];
+      case 'private': return [t('ps.private'), String(v)];
+      case 'sent': return [t('ps.sent'), String(v)];
+      default: return [t('ps.keeps'), t('ps.keepsHow')];
+    }
+  }
+  async function openPassport(id) {
+    const p = await A.passport(id);
+    if (!p) return;
+    fill($('psBody'), h('h2', { class: 'modal-title', id: 'psTitle', text: p.name }), h('p', { class: 'set-note', text: t('ps.note') }),
+      ['privacy', 'id', 'rights', 'did'].map((k) => (p.sections[k].length ? h('section', { class: 'ps' }, h('h3', { text: t('ps.' + k, { d: p.days }) }),
+        h('dl', null, p.sections[k].map((x) => { const [a, b] = psLine(x); return h('div', { class: 'ps-row' }, h('dt', { text: a }), h('dd', { text: b || '–' }), h('span', { class: `chip ps-${x.how}`, text: t(HOW[x.how]) })); }))) : null)));
+    if (!$('psDlg').open) $('psDlg').showModal();
   }
 
   // ---------- generic rows ----------

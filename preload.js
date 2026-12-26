@@ -30,6 +30,7 @@ contextBridge.exposeInMainWorld('agathos', {
   flights: call('flights'),
   flight: call('flight'),
   flightDelete: call('flightDelete'),
+  passport: call('passport'),
   restoreList: call('restoreList'),
   restoreMake: call('restoreMake'),
   restoreCompare: call('restoreCompare'),
