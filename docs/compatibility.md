@@ -34,9 +34,9 @@ Grok Bot works mostly on a computer of its maker: AgathOS sees the app here, not
 
 | | Windows x64 | Windows on ARM | Mac, Apple chip | Mac, Intel | Linux |
 |---|---|---|---|---|---|
-| App | yes | yes | yes | yes | from source, not supported |
+| App | yes | yes | yes | yes | not supported; it starts from source, for development |
 | Command line and MCP server | yes | yes | yes | yes | yes |
-| Freeze, resume, stop | yes | yes | yes | yes | yes |
+| Freeze, resume, stop | yes | yes | yes | yes | no |
 | Block one agent from the internet | with Guard | with Guard | no | no | no |
 | Report of every new program | with Guard | with Guard | no, every few seconds | no, every few seconds | no |
 | Updates by itself | yes | yes | no, a message | no, a message | no |
