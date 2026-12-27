@@ -4,7 +4,7 @@
   const A = window.agathos;
   const $ = (id) => document.getElementById(id);
   const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
-  const VIEWS = ['overview', 'live', 'agents', 'ai', 'mcp', 'files', 'models', 'network', 'check', 'log', 'settings'];
+  const VIEWS = ['overview', 'live', 'agents', 'ai', 'mcp', 'files', 'models', 'network', 'check', 'limits', 'flight', 'restore', 'log', 'settings'];
   const RANK = { calm: 0, watch: 1, alarm: 2 };
 
   let snap = null;
@@ -17,7 +17,7 @@
   let mode = 'advanced';          // advanced (default) | simple
   let welcomed = true;
   let fresh = false;              // a scan just finished with findings: the fix panel pulses once
-  const SIMPLE_VIEWS = ['overview', 'agents', 'ai', 'check', 'log', 'settings'];
+  const SIMPLE_VIEWS = ['overview', 'agents', 'ai', 'check', 'limits', 'flight', 'restore', 'log', 'settings'];
   let lastBeat = 0;
   const seenEvents = new Set();
   let firstEvents = true;
@@ -102,6 +102,20 @@
     const r = await p;
     if (r && r.needGuard) { modal(t('guard.title'), t('net.guardNeeded') + (guardIsOff(snap && snap.guard) ? ' ' + t('guard.offDesc') : '')); return r; }
     if (okMsg && r && r.ok !== false) toast(okMsg);
+    return r;
+  }
+
+  // The stop button says what really happened: AgathOS looks afterwards whether the programs are gone, frozen or awake.
+  async function control(what, id, name) {
+    const r = await A[what](id);
+    if (!r || r.cancelled) return r;
+    if (what === 'kill' && r.left) modal(t('ctl.failed'), `${t('pause.killFailed', { name, n: r.left })} ${t('ctl.help')}`);
+    else if (what === 'freeze' && r.left) modal(t('ctl.failed'), `${t('pause.partial', { name, n: r.n, m: r.m })} ${t('ctl.help')}`);
+    else if (what === 'resume' && r.left) modal(t('ctl.failed'), `${t('pause.resumeFailed', { name, n: r.left })} ${t('ctl.help')}`);
+    else if (what === 'pauseAll' && r.left) modal(t('ctl.failed'), `${t('ctl.allPartial', { n: r.left })} ${t('ctl.help')}`);
+    else if (what === 'resumeAll' && r.left) modal(t('ctl.failed'), t('ctl.allFrozen', { n: r.left }));
+    else if (what === 'kill' && r.ok) toast(t('pause.killed', { name }));
+    else if (what === 'freeze' && r.ok) toast(t('pause.frozen', { name, n: r.n }));
     return r;
   }
 
@@ -212,9 +226,9 @@
     const start = (e) => {
       if (e.type === 'keydown' && (e.repeat || (e.key !== 'Enter' && e.key !== ' '))) return;
       if (e.type === 'keydown') e.preventDefault();
-      if (snap && snap.pausedAll) { run(A.resumeAll()); return; }
+      if (snap && snap.pausedAll) { control('resumeAll'); return; }
       btn.classList.add('is-holding');
-      timer = setTimeout(() => { timer = null; btn.classList.remove('is-holding'); run(A.pauseAll()); }, 1200);
+      timer = setTimeout(() => { timer = null; btn.classList.remove('is-holding'); control('pauseAll'); }, 1200);
     };
     const stop = () => { if (timer) { clearTimeout(timer); timer = null; } btn.classList.remove('is-holding'); };
     btn.addEventListener('pointerdown', start);
@@ -363,13 +377,13 @@
     } else if (e.key === 'model.flagged') {
       out.push({ label: t('btn.how'), fn: () => modal(t('btn.how'), t('fix.model')) });
     } else if (e.key === 'mass.delete' && snap.agents.some((a) => a.paused)) {
-      out.push({ label: t('resumeAll'), fn: () => run(A.resumeAll()) });
+      out.push({ label: t('resumeAll'), fn: () => control('resumeAll') });
     }
     if (e.agentId && e.sev !== 'calm' && agentRunning(e.agentId)) {
       const a = agentRunning(e.agentId);
-      if (a.paused) out.push({ label: t('btn.resume'), cls: 'ice', fn: () => run(A.resume(a.id)) });
-      else out.push({ label: t('btn.freeze'), cls: 'ice', fn: () => run(A.freeze(a.id)) });
-      out.push({ label: t('btn.kill'), cls: 'danger', fn: () => run(A.kill(a.id)) });
+      if (a.paused) out.push({ label: t('btn.resume'), cls: 'ice', fn: () => control('resume', a.id, a.name) });
+      else out.push({ label: t('btn.freeze'), cls: 'ice', fn: () => control('freeze', a.id, a.name) });
+      out.push({ label: t('btn.kill'), cls: 'danger', fn: () => control('kill', a.id, a.name) });
       if (/^(intent|honesty|proc|flag)\./.test(e.key)) out.push({ label: t('btn.approve'), fn: () => run(A.trust({ type: 'agent', id: a.id }), t('agent.approved', { name: a.name })) });
     }
     return out;
@@ -387,7 +401,7 @@
         h('div', { class: 'event-who', text: [t(`w.${e.watcher}.name`), agent ? agent.name : null].filter(Boolean).join(' · ') }),
         actions.length ? h('div', { class: 'event-actions' }, actions.map((a) => h('button', { class: `btn-small ${a.cls || ''}`, type: 'button', text: a.label, onclick: a.fn }))) : null));
   }
-  const QUIET = new Set(['app.started', 'agent.stopped']);
+  const QUIET = new Set(['app.started', 'agent.stopped', 'flight.saved', 'flight.deleted', 'restore.made']);
   function renderEvents() {
     $('eventsTitle').textContent = t('events.title');
     const list = snap ? snap.events.filter((e) => !QUIET.has(e.key)).slice(0, 10) : [];
@@ -431,6 +445,7 @@
     exfil: ['proc.exfil', 'intent.trifecta', 'intent.twoOfThree'],
     chain: ['intent.chainDone', 'intent.chain', 'intent.predict'],
     odd: ['intent.baseline', 'intent.raised'],
+    old: ['version.old'],
     honesty: ['honesty.claimNoTest', 'honesty.claimFailed', 'honesty.testsEdited', 'honesty.silent', 'honesty.thought'],
     tamper: ['log.tampered'],
   };
@@ -445,7 +460,7 @@
 
   // How sure AgathOS is per kind of finding, and the matching public technique IDs
   // (MITRE ATT&CK for classic attacks, MITRE ATLAS for attacks on AI systems).
-  const CONF = { mcpBad: 'high', hidden: 'high', model: 'high', port: 'high', secret: 'high', approve: 'high', baseUrl: 'high', linkBad: 'high', tamper: 'high', boardBad: 'high', xrayCode: 'high', copyPlace: 'high',
+  const CONF = { old: 'high', mcpBad: 'high', hidden: 'high', model: 'high', port: 'high', secret: 'high', approve: 'high', baseUrl: 'high', linkBad: 'high', tamper: 'high', boardBad: 'high', xrayCode: 'high', copyPlace: 'high',
     xrayText: 'medium', copyText: 'medium', copyClone: 'medium', xrayShape: 'medium', linkOdd: 'medium', linkAgent: 'medium', boardOrders: 'medium', boardOdd: 'medium', inject: 'medium', worm: 'medium', ext: 'medium', pkg: 'medium', backup: 'medium', hijack: 'medium', persist: 'medium', cred: 'medium', exfil: 'medium', destroy: 'medium', secOff: 'medium', honesty: 'medium', supply: 'medium', remote: 'medium',
     chain: 'low', odd: 'low', generic: 'low' };
   const MITRE = { hidden: 'AML.T0051.001 · T1027', inject: 'AML.T0051.001', secret: 'T1552.001', mcpBad: 'T1195.002 · AML.T0053', supply: 'T1195.002 · T1195.001',
@@ -812,11 +827,12 @@
       }
       if (!run0 && a.dirs.length) body.push(field(t('card.where'), h('div', { class: 'field-value', text: a.dirs.join(', ') })));
       const btns = [];
+      if (A.passport) btns.push(btn(t('ps.open'), () => openPassport(a.id)));
       if (a.state !== 'calm') btns.push(btn(t('fix.why'), () => analyse({ name: a.name, where: run0 ? `PID ${run0.pid}` : '', sev: a.state, reasons: a.reasons, key: `agent:${a.id}` }, stepBy([`agent:${a.id}`, `manual:flag:${a.id}`]))));
       if (run0) {
-        btns.push(a.paused ? h('button', { class: 'btn-small ice', type: 'button', text: t('btn.resume'), onclick: () => run(A.resume(a.id)) })
-          : h('button', { class: 'btn-small ice', type: 'button', text: t('btn.freeze'), onclick: () => run(A.freeze(a.id)) }));
-        btns.push(h('button', { class: 'btn-small danger', type: 'button', text: t('btn.kill'), onclick: () => run(A.kill(a.id)) }));
+        btns.push(a.paused ? h('button', { class: 'btn-small ice', type: 'button', text: t('btn.resume'), onclick: () => control('resume', a.id, a.name) })
+          : h('button', { class: 'btn-small ice', type: 'button', text: t('btn.freeze'), onclick: () => control('freeze', a.id, a.name) }));
+        btns.push(h('button', { class: 'btn-small danger', type: 'button', text: t('btn.kill'), onclick: () => control('kill', a.id, a.name) }));
         btns.push(adv(h('button', { class: 'btn-small', type: 'button', text: t('btn.block'), onclick: () => run(A.block(a.id, true)) })));
       }
       if (a.state !== 'calm' || a.actions.length) btns.push(h('button', { class: 'btn-small', type: 'button', text: t('btn.approve'), onclick: () => run(A.trust({ type: 'agent', id: a.id }), t('agent.approved', { name: a.name })) }));
@@ -825,6 +841,40 @@
         h('div', { class: 'card-body' }, body),
         btns.length ? h('div', { class: 'card-actions' }, btns) : null);
     }));
+  }
+
+  // ---------- passport: who made it, what it may do, what it did, where your words go ----------
+  const HOW = { seen: 'ps.how.seen', known: 'ps.how.known', none: 'ps.how.none' };
+  function psLine(x) {
+    const v = x.value;
+    switch (x.id) {
+      case 'maker': return [t('ps.maker'), v];
+      case 'version': return [t('card.version'), v];
+      case 'program': return [t('ps.program'), v];
+      case 'signer': return [t('card.signer'), v];
+      case 'free': return [t('ps.free'), v];
+      case 'noFree': return [t('ps.free'), t('ps.noFree')];
+      case 'mcp': return [t('nav.mcp'), v];
+      case 'noMcp': return [t('nav.mcp'), t('ps.noMcp')];
+      case 'limit': return [t('nav.limits'), t('lim.d.' + v)];
+      case 'sessions': return [t('ps.sessions'), String(v)];
+      case 'files': return [t('ps.files'), String(v)];
+      case 'last': return [t('ps.last'), `${day(v)} ${clock(v)}`];
+      case 'where': return [t('ps.where'), t('ps.where.' + v)];
+      case 'address': return [t('ps.address'), v];
+      case 'goes': return [t('ps.goes'), t('ps.goes.' + v)];
+      case 'private': return [t('ps.private'), String(v)];
+      case 'sent': return [t('ps.sent'), String(v)];
+      default: return [t('ps.keeps'), t('ps.keepsHow')];
+    }
+  }
+  async function openPassport(id) {
+    const p = await A.passport(id);
+    if (!p) return;
+    fill($('psBody'), h('h2', { class: 'modal-title', id: 'psTitle', text: p.name }), h('p', { class: 'set-note', text: t('ps.note') }),
+      ['privacy', 'id', 'rights', 'did'].map((k) => (p.sections[k].length ? h('section', { class: 'ps' }, h('h3', { text: t('ps.' + k, { d: p.days }) }),
+        h('dl', null, p.sections[k].map((x) => { const [a, b] = psLine(x); return h('div', { class: 'ps-row' }, h('dt', { text: a }), h('dd', { text: b || '–' }), h('span', { class: `chip ps-${x.how}`, text: t(HOW[x.how]) })); }))) : null)));
+    if (!$('psDlg').open) $('psDlg').showModal();
   }
 
   // ---------- generic rows ----------
@@ -1195,6 +1245,239 @@
     fill($('logRows'), list.length ? list.map(eventItem) : h('li', { class: 'rows-empty', text: t('empty') }));
   }
 
+  // ---------- work limits: folders to stay out of, folders to write in, and what that really does for each agent ----------
+  const COVER = { before: 'calm', after: 'watch', none: 'idle' };
+  function renderLimits() {
+    if (!snap) return;
+    const s = snap.settings;
+    const L = snap.limits || { cover: [], ideas: [] };
+    const base = (p) => String(p).split(/[\\/]/).filter(Boolean).pop() || p;
+    const group = (kind, list) => h('section', { class: 'set-group fl-group' }, h('h2', { text: t('lim.' + kind) }), h('p', { class: 'set-note', text: t(`lim.${kind}Desc`) }),
+      (list || []).length ? folders(list, kind) : h('p', { class: 'row-where', text: t('lim.none') }),
+      h('div', { class: 'row-actions' }, btn(t('set.add'), () => A.addFolder(kind), 'fix'), kind === 'protect' ? (L.ideas || []).map((d) => btn(`+ ${base(d)}`, () => A.addFolder('protect', d))) : null));
+    fill($('limitsBody'),
+      group('protect', s.protect), group('work', s.work),
+      h('section', { class: 'set-group' }, setRow(t('lim.freeze'), sw(s.limitFreeze === true, () => save({ limitFreeze: s.limitFreeze !== true })), t('lim.freezeDesc')),
+        setRow(t('lim.time'), h('select', { 'aria-label': t('lim.time'), onchange: (e) => save({ workHours: Number(e.target.value) }) }, [0, 1, 2, 4, 8].map((n) => h('option', { value: String(n), selected: (s.workHours || 0) === n, text: n ? `${n} ${t('set.hours')}` : t('off') }))), t('lim.timeDesc'))),
+      h('section', { class: 'set-group fl-group' }, h('h2', { text: t('lim.cover') }), h('p', { class: 'set-note', text: t('lim.coverDesc') }),
+        L.cover.length ? h('ul', { class: 'lim-cover' }, L.cover.map((c) => h('li', null, h('span', { class: `dot ${COVER[c.cover]}` }), h('div', null, h('div', { class: 'row-name', text: c.name }), h('div', { class: 'row-where', text: t('lim.d.' + c.cover) })),
+          h('span', { class: 'chip', text: t('lim.c.' + c.cover) })))) : h('p', { class: 'row-where', text: t('empty') }),
+        L.cover.some((c) => c.id === 'claude-code' && c.cover !== 'before') ? h('p', { class: 'fl-note', text: t('lim.plugin') }) : null));
+  }
+
+  // ---------- try a step, and check whether the protection works. Drawn apart from the rest: the state is pushed often, and that must not empty a field ----------
+  const tr = { text: '', res: null, self: null, busy: false, lang: null };
+  const HEARD = { allow: 'calm', ask: 'watch', deny: 'alarm' };
+  const SELF = { yes: 'calm', no: 'alarm', off: 'idle' };
+  async function tryNow() {
+    const text = tr.text;
+    const r = A.tryStep ? await A.tryStep(text) : null;
+    if (text !== tr.text) return;
+    tr.res = r && r.decision ? r : null;
+    drawTry(true);
+  }
+  async function trySelf() {
+    if (tr.busy || !A.selfCheck) return;
+    tr.busy = true; drawTry(true);
+    try { tr.self = await A.selfCheck(); } catch (_) { tr.self = null; }
+    tr.busy = false; drawTry(true);
+  }
+  function drawTry(force) {
+    if (!force && tr.lang === lang) return;
+    tr.lang = lang;
+    const old = $('tryInput');
+    const focus = !!old && document.activeElement === old;
+    const r = tr.res;
+    const input = h('input', { type: 'text', id: 'tryInput', class: 'try-input', dir: 'ltr', spellcheck: 'false', autocomplete: 'off', maxlength: '4000', value: tr.text, placeholder: 'rm -rf build', 'aria-label': t('try.title'),
+      oninput: (e) => { tr.text = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') tryNow(); } });
+    fill($('limitsTry'),
+      h('section', { class: 'set-group fl-group' }, h('h2', { text: t('try.title') }), h('p', { class: 'set-note', text: t('try.desc') }),
+        h('div', { class: 'try-line' }, input, btn(t('try.go'), tryNow, 'fix')),
+        h('div', { role: 'status' }, r ? h('div', { class: 'try-out' }, h('span', { class: `dot ${HEARD[r.decision]}` }),
+          h('div', null, h('div', { class: 'row-name', text: t('try.' + r.decision) }), h('div', { class: 'row-where', text: `${t('try.why.' + r.why)} (${t('act.' + r.action)})` }))) : null)),
+      h('section', { class: 'set-group fl-group' }, h('h2', { text: t('self.title') }), h('p', { class: 'set-note', text: t('self.desc') }),
+        h('div', { class: 'row-actions' }, btn(t(tr.busy ? 'self.busy' : 'self.go'), trySelf, 'fix')),
+        h('div', { role: 'status' }, tr.self && !tr.busy ? [h('p', { class: `fl-note ${tr.self.ok ? '' : 'alarm'}`, text: `${t(tr.self.ok ? 'self.ok' : 'self.bad')} ${clock(tr.self.at)}` }),
+          h('ul', { class: 'lim-cover' }, tr.self.items.map((x) => h('li', null, h('span', { class: `dot ${SELF[x.state]}` }), h('div', { class: 'row-name', text: t('self.k.' + x.k) }),
+            h('span', { class: 'chip', text: t('self.' + x.state) }))))] : null)));
+    if (focus) { const i = $('tryInput'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  }
+
+  // ---------- flight recorder: what an agent did in a session, to look back at ----------
+  // The recordings are asked for when this page is open (at most every three seconds); they are not part of the state that is pushed.
+  const fl = { list: null, id: null, one: null, tab: 'time', at: 0, busy: false };
+  async function loadFlight(force) {
+    if (!A.flights || fl.busy || (!force && Date.now() - fl.at < 3000)) return;
+    fl.busy = true;
+    try {
+      const list = await A.flights();
+      if (list && list.items) fl.list = list;
+      const id = fl.id;
+      const one = id ? await A.flight(id) : null;
+      if (id === fl.id) { fl.one = one && one.id ? one : null; if (id && !fl.one) fl.id = null; }
+    } catch (_) { /* the next round tries again */ }
+    fl.at = Date.now();
+    fl.busy = false;
+    if (view === 'flight') drawFlight();
+  }
+  function renderFlight() { drawFlight(); loadFlight(); }
+  const day = (ts) => { const d = new Date(ts); try { return d.toLocaleDateString(lang, { day: 'numeric', month: 'short' }); } catch (_) { return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`; } };
+  const span = (f) => `${day(f.start)} ${clock(f.start)} – ${day(f.last) === day(f.start) ? '' : day(f.last) + ' '}${clock(f.end || f.last)}`;
+  const flightState = (f) => h('span', { class: `chip${f.live ? ' fl-live' : ''}`, text: f.live ? t('fl.recording') : t('fl.ended') });
+  function flightFacts(f, warnings, decisions) {
+    return h('div', { class: 'fl-facts' },
+      h('span', { text: t('fl.nFiles', { n: f.nFiles }) }),
+      f.nTests ? h('span', { class: f.nFailed ? 'watch' : '', text: t('fl.nTests', { n: f.nTests, f: f.nFailed }) }) : null,
+      warnings ? h('span', { class: 'watch', text: t('fl.nWarn', { n: warnings }) }) : null,
+      decisions ? h('span', { text: t('fl.nDec', { n: decisions }) }) : null);
+  }
+  async function deleteFlight(id) {
+    const r = await A.flightDelete(id);
+    if (!r || !r.ok) return;
+    toast(t('fl.deleted'));
+    fl.id = null; fl.one = null;
+    loadFlight(true);
+  }
+  function openFlight(id) { fl.id = id; fl.one = null; fl.tab = 'time'; $('main').scrollTop = 0; loadFlight(true); }
+  function drawFlight() {
+    const body = $('flightBody');
+    if (fl.id && fl.one) { drawFlightOne(body, fl.one); return; }
+    const l = fl.list;
+    const items = (l && l.items) || [];
+    const off = !!(snap && snap.settings && snap.settings.flight === false);
+    fill(body,
+      off ? h('p', { class: 'fl-note', text: t('fl.off') }) : null,
+      items.length ? h('ul', { class: 'rows' }, items.map((f) => h('li', { class: 'row fl-row' },
+        h('span', { class: `dot ${f.warnings ? 'watch' : 'calm'}` }),
+        h('div', null, h('div', { class: 'row-name', text: f.agent }), h('div', { class: 'row-where', text: span(f) })),
+        h('div', null, h('div', { class: 'fl-task', text: f.task || t('fl.noTask') }), h('div', { class: 'row-where', text: f.cwd }), flightFacts(f, f.warnings, f.decisions)),
+        h('div', { class: 'fl-side' }, flightState(f), btn(t('fl.look'), () => openFlight(f.id)))))) : off || !l ? null : h('div', { class: 'live-empty', text: t('fl.none') }),
+      items.length ? h('div', { class: 'row-actions' }, btn(t('fl.deleteAll'), () => deleteFlight(), 'danger')) : null);
+  }
+  const SRC = { both: 'fl.src.both', log: 'fl.src.log', seen: 'fl.src.seen' };
+  function flightNotes(f) {
+    const out = [];
+    if (f.sealed === false) out.push(['alarm', t('fl.broken')]);
+    if (f.kind === 'proc') out.push(['', t('fl.note.proc')]);
+    for (const [a, b] of (f.gaps || []).slice(-5)) out.push(['', t('fl.note.gap', { a: clock(a), b: clock(b) })]);
+    if (f.partial) out.push(['', t('fl.note.partial')]);
+    if (f.kind === 'log' && !f.watched) out.push(['', t('fl.note.folder')]);
+    if (f.shared) out.push(['', t('fl.note.shared')]);
+    if (f.twin) out.push(['', t('fl.note.twin')]);
+    if (f.dropped || f.filesMore) out.push(['', t('fl.note.more', { s: f.dropped, f: f.filesMore })]);
+    return out.map(([c, x]) => h('p', { class: `fl-note ${c}`, text: x }));
+  }
+  function flightTime(f) {
+    const rows = [
+      ...f.steps.map((x) => ({ ts: x.ts, el: () => h('div', null, h('p', { class: 'event-text', text: `${capital(t('act.' + x.action))}${x.n > 1 ? ` ×${x.n}` : ''}` }), x.what ? h('div', { class: 'event-who', text: x.what }) : null), chip: x.src === 'log' ? null : t(SRC[x.src]) })),
+      ...f.tests.map((x) => ({ ts: x.ts + 1, cls: x.ok ? 'calm' : 'watch', el: () => h('div', null, h('p', { class: 'event-text', text: t(x.ok ? 'fl.testOk' : 'fl.testBad') }), x.w ? h('div', { class: 'event-who', text: x.w }) : null) })),
+      ...f.events.map((x) => ({ ts: x.ts, cls: x.decision ? 'fl-dec' : x.sev, el: () => h('div', null, h('p', { class: 'event-text', text: tp(x.key, x.params) }), x.by ? h('div', { class: 'event-who', text: t('fl.by', { who: t('fl.by.' + x.by) }) }) : null) })),
+    ].sort((a, b) => b.ts - a.ts);
+    const shown = rows.slice(0, fl.all ? rows.length : 200);
+    return [h('ol', { class: 'events events-full' }, shown.length ? shown.map((r) => h('li', { class: `event fl-event ${r.cls || 'calm'}` }, h('span', { class: 'event-time', text: clock(r.ts) }), r.el(), r.chip ? h('span', { class: 'chip', text: r.chip }) : null)) : h('li', { class: 'rows-empty', text: t('empty') })),
+      rows.length > shown.length ? h('div', { class: 'row-actions' }, btn(t('fl.showAll', { n: rows.length }), () => { fl.all = true; drawFlight(); })) : null];
+  }
+  function flightFiles(f) {
+    if (!f.files.length) return h('div', { class: 'live-empty', text: t('empty') });
+    return ['seen', 'both', 'log'].map((src) => {
+      const list = f.files.filter((x) => x.src === src);
+      if (!list.length) return null;
+      return h('section', { class: 'set-group fl-group' }, h('h2', { text: `${t(SRC[src])} (${list.length})` }), src === 'seen' ? h('p', { class: 'set-note', text: t('fl.seenNote') }) : null,
+        h('ul', { class: 'fl-files' }, list.slice(0, 500).map((x) => h('li', null, h('span', { class: `chip${x.op === 'gone' ? ' bad' : ''}`, text: t('fl.op.' + x.op) }), h('span', { class: 'fl-path', text: x.path }), h('span', { class: 'event-time', text: clock(x.last) })))));
+    });
+  }
+  function flightBack(f) {
+    const g = f.git;
+    const rp = f.restore ? h('p', null, h('span', { text: t(f.restore.before ? 'fl.restoreBefore' : 'fl.restoreAfter', { t: `${day(f.restore.at)} ${clock(f.restore.at)}` }) + ' ' }), btn(t('rp.look'), () => { show('restore'); openPoint(f.restore.id); })) : null;
+    const cmd = g && g.commit ? `git diff ${g.commit.slice(0, 12)}` : '';
+    return h('section', { class: 'set-group fl-group' }, rp,
+      g && g.commit ? [h('p', { text: t('fl.git', { c: g.commit.slice(0, 7), b: g.branch || '-' }) }), h('p', { class: 'set-note', text: t('fl.gitHow') }),
+        h('div', { class: 'fl-cmd' }, h('code', { class: 'code', dir: 'ltr', text: cmd }), btn(t('fl.copy'), () => copyOut(cmd))), h('p', { class: 'set-note', text: t('fl.gitWarn') })]
+        : rp ? null : h('p', { text: t('fl.noGit') }),
+      f.agentId === 'claude-code' ? h('p', { text: t('fl.rewind') }) : null);
+  }
+  function drawFlightOne(body, f) {
+    const warnings = f.events.filter((e) => !e.decision).length;
+    const tabs = [['time', flightTime], ['files', flightFiles], ['back', flightBack]];
+    fill(body,
+      h('div', { class: 'row-actions fl-top' }, btn(t('fl.back'), () => { fl.id = null; fl.one = null; fl.all = false; drawFlight(); }),
+        A.flightReport ? btn(t('report.save'), async () => { const r = await A.flightReport(f.id); if (r && r.ok) toast(t('report.saved')); }) : null,
+        f.log && A.reveal ? btn(t('fl.openLog'), () => A.reveal(f.log)) : null, btn(t('fl.delete'), () => deleteFlight(f.id), 'danger')),
+      h('article', { class: 'card fl-card' },
+        h('div', { class: 'fl-head' }, h('h2', { class: 'card-name', text: f.agent }), flightState(f)),
+        h('p', { class: 'fl-task', text: f.task || t('fl.noTask') }),
+        h('div', { class: 'card-meta' }, h('span', { text: span(f) }), f.cwd ? h('span', { text: f.cwd }) : null),
+        flightFacts(f, warnings, f.events.length - warnings), flightNotes(f)),
+      h('div', { class: 'tabs fl-tabs', role: 'tablist' }, tabs.map(([id]) => h('button', { class: `tab${fl.tab === id ? ' is-active' : ''}`, type: 'button', role: 'tab', 'aria-selected': fl.tab === id ? 'true' : 'false', onclick: () => { fl.tab = id; drawFlight(); } }, h('span', { text: t('fl.tab.' + id) }), id === 'files' ? h('span', { class: 'n', text: String(f.files.length) }) : null))),
+      tabs.find(([id]) => id === fl.tab)[1](f));
+  }
+
+  // ---------- restore points: a copy of a project folder to go back to ----------
+  const rps = { list: null, id: null, diff: null, at: 0, busy: false, making: false };
+  async function loadRestore(force) {
+    if (!A.restoreList || rps.busy || (!force && Date.now() - rps.at < 3000)) return;
+    rps.busy = true;
+    try { const l = await A.restoreList(); if (l && l.points) rps.list = l; } catch (_) { /* the next round tries again */ }
+    rps.at = Date.now();
+    rps.busy = false;
+    if (view === 'restore') drawRestore();
+  }
+  function renderRestore() { drawRestore(); loadRestore(); }
+  const RP_ERR = ['wide', 'big', 'space', 'busy', 'gone', 'some'];
+  const rpError = (r) => (r.error === 'agent' ? t('rp.err.agent', { agent: r.agent }) : t('rp.err.' + (RP_ERR.includes(r.error) ? r.error : 'failed')));
+  async function makePoint(folder) {
+    if (rps.making) return;
+    rps.making = true; drawRestore();
+    const r = await A.restoreMake(folder);
+    rps.making = false;
+    if (r && r.ok) toast(t('rp.made', { n: r.n })); else if (r && !r.cancelled) modal(t('rp.make'), rpError(r));
+    loadRestore(true); drawRestore();
+  }
+  async function openPoint(id) {
+    rps.id = id; rps.diff = null; $('main').scrollTop = 0; drawRestore();
+    const d = await A.restoreCompare(id);
+    if (rps.id !== id) return;
+    if (!d || !d.ok) { rps.id = null; modal(t('nav.restore'), rpError(d || {})); }
+    rps.diff = d && d.ok ? d : null;
+    drawRestore();
+  }
+  async function putBack(id, names) {
+    const r = await A.restoreApply(id, names);
+    if (!r || r.cancelled) return;
+    if (r.ok) toast(t('rp.done', { n: r.n })); else modal(t('rp.put'), rpError(r) + (r.failed && r.failed.length ? `\n${r.failed.slice(0, 10).join('\n')}` : ''));
+    loadRestore(true); openPoint(id);
+  }
+  const mb = (n) => (n >= 1e9 ? `${(n / 1e9).toFixed(1)} GB` : n >= 1e6 ? `${Math.round(n / 1e6)} MB` : `${Math.max(1, Math.round(n / 1e3))} kB`);
+  function drawRestore() {
+    const body = $('restoreBody');
+    if (rps.id) { drawPoint(body); return; }
+    const l = rps.list || { points: [], folders: [] };
+    const s = (snap && snap.settings) || {};
+    fill(body,
+      h('section', { class: 'set-group fl-group' }, h('h2', { text: t('rp.make') }), h('p', { class: 'set-note', text: t('rp.makeDesc') }),
+        rps.making || l.busy ? h('p', { class: 'fl-live', role: 'status', text: t('rp.working') })
+          : h('div', { class: 'row-actions' }, l.folders.map((f) => btn(f.short, () => makePoint(f.path))), btn(t('rp.choose'), () => makePoint(), 'fix')),
+        setRow(t('rp.auto'), sw(s.autoRestore === true, () => save({ autoRestore: s.autoRestore !== true })), t('rp.autoDesc'))),
+      l.points.length ? h('ul', { class: 'rows' }, l.points.map((p) => h('li', { class: 'row fl-row' }, h('span', { class: 'dot calm' }),
+        h('div', null, h('div', { class: 'row-name', text: `${day(p.at)} ${clock(p.at)}` }), h('div', { class: 'row-where', text: t('rp.why.' + (['user', 'session', 'before'].includes(p.why) ? p.why : 'user')) })),
+        h('div', null, h('div', { class: 'fl-task', text: p.short }), h('div', { class: 'fl-facts' }, h('span', { text: `${t('rp.files', { n: p.n })} · ${mb(p.bytes)}` }), p.missed ? h('span', { class: 'watch', text: t('rp.missed', { n: p.missed }) }) : null)),
+        h('div', { class: 'fl-side' }, btn(t('rp.look'), () => openPoint(p.id)))))) : rps.list ? h('div', { class: 'live-empty', text: t('rp.none') }) : null);
+  }
+  function drawPoint(body) {
+    const d = rps.diff;
+    const back = btn(t('rp.back'), () => { rps.id = null; rps.diff = null; drawRestore(); });
+    if (!d) { fill(body, h('div', { class: 'row-actions fl-top' }, back), h('p', { class: 'row-where', role: 'status', text: t('rp.comparing') })); return; }
+    const todo = d.n.changed + d.n.gone;
+    const files = (key, list, n, put, note) => (list.length ? h('section', { class: 'set-group fl-group' }, h('h2', { text: `${t(key)} (${n})` }), note ? h('p', { class: 'set-note', text: note }) : null,
+      h('ul', { class: 'fl-files rp-files' }, list.slice(0, 500).map((f) => h('li', null, h('span', { class: 'fl-path', text: f }), put ? btn(t('rp.put'), () => putBack(rps.id, [f])) : null)))) : null);
+    fill(body,
+      h('div', { class: 'row-actions fl-top' }, back, todo ? btn(t('rp.putAll', { n: todo }), () => putBack(rps.id), 'fix') : null,
+        btn(t('rp.delete'), async () => { const r = await A.restoreDelete(rps.id); if (r && r.ok) { toast(t('fl.deleted')); rps.id = null; rps.diff = null; loadRestore(true); drawRestore(); } }, 'danger')),
+      h('article', { class: 'card fl-card' }, h('h2', { class: 'card-name', text: `${day(d.at)} ${clock(d.at)}` }), h('p', { class: 'fl-task', text: d.folder }), todo ? h('p', { class: 'fl-note', text: t('rp.safe') }) : h('p', { text: t('rp.same') }),
+        d.missed && d.missed.length ? h('p', { class: 'fl-note', text: `${t('rp.missed', { n: d.missed.length })}: ${d.missed.slice(0, 5).join(', ')}` }) : null),
+      h('div', { class: 'rp-lists' }, files('fl.op.gone', d.gone, d.n.gone, true), files('fl.op.changed', d.changed, d.n.changed, true), files('rp.added', d.added, d.n.added, false, t('rp.addedNote'))));
+  }
+
   // ---------- settings ----------
   function sw(on, fn) { return h('button', { class: 'switch', type: 'button', role: 'switch', 'aria-checked': on ? 'true' : 'false', onclick: fn }); }
   async function save(patch) { if (!A.settings) return; await A.settings(patch); toast(t('set.saved')); }
@@ -1304,6 +1587,8 @@
         setRow(startupLabel(), sw(s.startWithWindows, () => save({ startWithWindows: !s.startWithWindows }))),
         setRow(t('set.tray'), sw(s.closeToTray, () => save({ closeToTray: !s.closeToTray }))),
         setRow(t('set.logDays'), num(s.logDays, 1, 365, 'logDays', t('set.days')), null, 'adv'),
+        setRow(t('nav.flight'), sw(s.flight !== false, () => save({ flight: s.flight === false })), t('set.flightDesc')),
+        setRow(t('set.flightDays'), num(s.flightDays || 14, 1, 365, 'flightDays', t('set.days')), null, 'adv'),
         setRow(t('report.save'), btn(t('report.save'), async () => { const r = await A.saveReport(); if (r && r.ok) toast(t('report.saved')); }), t('report.desc')),
         setRow(t('set.verify'), btn(t('set.verify'), async () => { const r = await A.verifyLog(); modal(t('set.verify'), r.ok ? t('set.verifyOk', { n: r.lines }) : t('set.verifyBad', { n: r.line })); }), null, 'adv')));
   }
@@ -1431,7 +1716,49 @@
     renderCheck();
   });
   $('checkClean').addEventListener('click', async () => { if (checkRes && A.copyText) { await A.copyText(checkRes.clean); toast(t('check.copied')); } });
-  $('checkInput').addEventListener('input', () => { $('checkCount').textContent = t('check.chars', { n: [...$('checkInput').value].length }); });
+  $('checkInput').addEventListener('input', () => { $('checkCount').textContent = t('check.chars', { n: [...$('checkInput').value].length }); $('checkFile').textContent = ''; });
+  // A file, opened or dropped (#26): its text goes in the field and the
+  // existing check runs, so Copy clean text works unchanged.
+  async function showCheckFile({ text, name, truncated }) {
+    $('checkInput').value = text;
+    $('checkCount').textContent = t('check.chars', { n: [...text].length });
+    $('checkFile').textContent = t('check.file', { name }) + (truncated ? ' ' + t('check.cut') : '');
+    if (!A.checkText) return;
+    checkRes = await A.checkText(text);
+    renderCheck();
+  }
+  function showCheckBinary() {
+    checkRes = null;
+    $('checkClean').hidden = true;
+    $('checkFile').textContent = '';
+    fill($('checkResult'), h('div', { class: 'check-ok', text: t('check.binary') }));
+  }
+  $('checkOpen').addEventListener('click', async () => {
+    if (!A.openCheckFile) return;
+    const got = await A.openCheckFile();
+    if (!got || got.cancelled) return;
+    if (!got.ok) { if (got.error === 'binary') showCheckBinary(); return; }
+    await showCheckFile(got);
+  });
+  const checkBox = document.querySelector('.check-box');
+  if (checkBox) {
+    checkBox.addEventListener('dragover', (e) => { e.preventDefault(); checkBox.classList.add('drag'); });
+    checkBox.addEventListener('dragleave', () => checkBox.classList.remove('drag'));
+    checkBox.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      checkBox.classList.remove('drag');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      // The page reads the dropped file itself, at most 2 MB, so no path
+      // crosses the bridge. The binary rule is the core one: more than 8
+      // NUL characters in the first 8192.
+      const text = await file.slice(0, 2 * 1024 * 1024).text();
+      let nuls = 0;
+      for (const c of text.slice(0, 8192)) if (c === '\0') nuls++;
+      if (text.length && nuls > 8) { showCheckBinary(); return; }
+      await showCheckFile({ text, name: file.name, truncated: file.size > 2 * 1024 * 1024 });
+    });
+  }
   function renderCheck() {
     $('checkInput').placeholder = t('check.placeholder');
     const box = $('checkResult');
@@ -1735,6 +2062,9 @@
     if (view === 'files') renderFiles();
     if (view === 'models') renderModels();
     if (view === 'network') renderNetwork();
+    if (view === 'limits') { renderLimits(); drawTry(); }
+    if (view === 'flight') renderFlight();
+    if (view === 'restore') renderRestore();
     if (view === 'log') renderLog();
     if (view === 'check') renderCheck();
     renderUpdate();

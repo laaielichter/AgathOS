@@ -16,9 +16,12 @@ const graphics = require('./core/graphics');
 const schedule = require('./core/schedule');
 const trayMenu = require('./core/traymenu');
 const report = require('./core/report');
+const selfcheck = require('./core/selfcheck');
 const { checkText } = require('./core/textscan');
+const { readTextFile } = require('./core/ask');
 const { Notifier } = require('./core/notifier');
 const errlog = require('./core/errlog');
+const { trustedIpcSender } = require('./core/ipc-trust');
 const { I18N } = require('./src/i18n.js');
 
 const { isTheme, themeOf, mergeUi } = require('./core/themes');
@@ -32,6 +35,7 @@ let engine = null;
 let store = null;
 let quitting = false;
 let apiServer = null;
+let checking = null;
 let agentAccess = null;
 let uiLang = 'en';
 let trayPaused = null;
@@ -543,7 +547,11 @@ function setLiveWatching(on, since) {
 
 // ---------- IPC: a short, fixed list of calls ----------
 function wireIpc() {
-  const h = (name, fn) => ipcMain.handle(`agathos:${name}`, async (_e, ...args) => {
+  const h = (name, fn) => ipcMain.handle(`agathos:${name}`, async (event, ...args) => {
+    if (!trustedIpcSender(event, [
+      { window: win, file: path.join(__dirname, 'src', 'index.html') },
+      { window: mini, file: path.join(__dirname, 'src', 'mini.html') },
+    ])) return { ok: false, error: 'Untrusted IPC sender' };
     try { return await fn(...args); } catch (err) { return { ok: false, error: String(err && err.message || err) }; }
   });
   h('snapshot', () => engine.snapshot());
@@ -568,9 +576,11 @@ function wireIpc() {
   h('fixRestore', (key) => engine.fixRestore(String(key)));
   h('settings', (patch) => {
     const was = store.settings.copyGuard !== false;
+    const flightWas = store.settings.flight !== false;
     const s = store.updateSettings(patch || {});
     engine.applySchedule();
     if (patch && 'copyGuard' in patch && (s.copyGuard !== false) !== was) engine.copySwitched();
+    if (patch && 'flight' in patch && (s.flight !== false) !== flightWas) engine.flightSwitched();
     if (patch && 'graphics' in patch) graphics.write(store.dir, s.graphics, 'chosen');
     applyOsSettings();
     engine.changed(true);
@@ -591,6 +601,16 @@ function wireIpc() {
   h('uiState', () => ({ ...(store.state.ui || {}), snoozeUntil: store.state.snoozeUntil || 0, update: updateInfo, version: app.getVersion() }));
   // From the mini pop-up: open the full window (optionally on a page or the fix dialog).
   h('checkText', (text) => checkText(typeof text === 'string' ? text : ''));
+  // Open a file for the Check text page (#26). The dialog and the reading stay
+  // here: the page gets the text, the file name and whether it was cut, never
+  // a path. A binary file is refused by the shared reader.
+  h('openCheckFile', async () => {
+    const r = await dialog.showOpenDialog(parentWin(), { properties: ['openFile'] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, cancelled: true };
+    const got = readTextFile(r.filePaths[0]);
+    if (got.error) return { ok: false, error: got.error, name: got.name || '' };
+    return { ok: true, text: got.text, name: got.name, size: got.size, truncated: got.truncated };
+  });
   // Since Electron 44 the clipboard writes through a promise; older versions return nothing. Await handles both.
   h('copyText', async (text) => { if (typeof text !== 'string') return false; try { await clipboard.writeText(text); return true; } catch (_) { return false; } });
   h('snooze', (what) => { snooze(what === '1h' ? 3600 * 1000 : what === 'tomorrow' ? untilTomorrow() : 0); return store.state.snoozeUntil || 0; });
@@ -610,6 +630,49 @@ function wireIpc() {
   h('openMain', (view) => { showWindow(typeof view === 'string' ? view : undefined); return true; });
   h('closeMini', () => { if (mini) mini.hide(); return true; });
   h('verifyLog', () => store.verify());
+  h('tryStep', (command) => engine.tryStep(command));
+  h('selfCheck', () => {
+    if (!checking) checking = selfcheck.run(engine, { port: apiServer && apiServer.listening ? apiServer.address().port : 0 }).finally(() => { checking = null; });
+    return checking;                                   // one at a time: a second press waits for the first
+  });
+  // Restore points. A folder is one that AgathOS offered, or one that a person picks in the window of the system.
+  h('passport', (id) => engine.passport(String(id)));
+  h('restoreList', () => engine.restoreList());
+  h('restoreMake', async (folder) => {
+    if (typeof folder === 'string') return engine.restoreList().folders.some((f) => f.path === folder) ? engine.restoreMake(folder) : { ok: false, error: 'gone' };
+    const r = await dialog.showOpenDialog(parentWin(), { properties: ['openDirectory'] });
+    return r.canceled || !r.filePaths[0] ? { ok: false, cancelled: true } : engine.restoreMake(r.filePaths[0]);
+  });
+  h('restoreCompare', (id) => engine.restoreCompare(String(id)));
+  h('restoreApply', async (id, names) => {
+    const p = engine.restore.read(String(id));
+    if (!p.id) return { ok: false, error: 'gone' };
+    const r = await dialog.showMessageBox(parentWin(), { type: 'warning', buttons: [tt('rp.put'), tt('cancel')], defaultId: 1, cancelId: 1, message: tt('confirm.restore', { dir: p.folder }) });
+    return r.response === 0 ? engine.restoreApply(p.id, Array.isArray(names) ? names.slice(0, 20000) : undefined) : { ok: false, cancelled: true };
+  });
+  h('restoreDelete', async (id) => {
+    const r = await dialog.showMessageBox(parentWin(), { type: 'warning', buttons: [tt('rp.delete'), tt('cancel')], defaultId: 1, cancelId: 1, message: tt('confirm.rpDelete') });
+    return r.response === 0 ? { ok: engine.restore.remove(String(id)) } : { ok: false, cancelled: true };
+  });
+  // Flight recorder. Looking and deleting are for a person in this window; there is no way to a recording from the local API.
+  h('flights', () => engine.flightList());
+  h('flight', (id) => engine.flightView(String(id)));
+  h('flightReport', async (id) => {
+    const v = engine.flightView(String(id));
+    if (!v) return { ok: false, error: 'gone' };
+    const d = new Date(v.start);
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const r = await dialog.showSaveDialog(parentWin(), { defaultPath: path.join(app.getPath('documents'), `AgathOS-session-${v.agentId}-${day}.html`), filters: [{ name: 'HTML', extensions: ['html'] }] });
+    if (r.canceled || !r.filePath) return { ok: false, cancelled: true };
+    fs.writeFileSync(r.filePath, report.session(v, tt, uiLang, uiLang === 'ar' ? 'rtl' : 'ltr'), 'utf8');
+    shell.showItemInFolder(r.filePath);
+    return { ok: true };
+  });
+  h('flightDelete', async (id) => {
+    const one = typeof id === 'string';
+    const r = await dialog.showMessageBox(parentWin(), { type: 'warning', buttons: [tt(one ? 'fl.delete' : 'fl.deleteAll'), tt('cancel')], defaultId: 1, cancelId: 1, message: tt(one ? 'confirm.flight' : 'confirm.flightAll') });
+    return r.response === 0 ? engine.flightDelete(one ? id : undefined) : { ok: false, cancelled: true };
+  });
   h('rollback', () => engine.intent.rollbackBaseline());
   h('forget', () => { engine.intent.resetBaseline(); return true; });
   h('judgeModels', () => judge.models());
@@ -617,19 +680,25 @@ function wireIpc() {
   h('guardUninstall', async () => { const ok = await guard.uninstall(); engine.guardState = { installed: guard.installed(), enabled: true, running: false, sysmon: false, elevated: false, seq: 0 }; if (ok) engine.guardReset(); engine.changed(true); return { ok }; });
   // On or off without removing it (Windows asks for permission each time). Only from the window; there is no other way in.
   h('guardSwitch', async (on) => { if (process.platform !== 'win32') return { ok: false, unsupported: true }; return engine.guardSwitch(!!on); });
-  h('addFolder', async (kind) => {
+  const LISTS = { models: 'modelDirs', protect: 'protect', work: 'work' };
+  const listOf = (kind) => (Object.prototype.hasOwnProperty.call(LISTS, kind) ? LISTS[kind] : 'roots');
+  h('addFolder', async (kind, idea) => {
+    // A folder that AgathOS proposed itself needs no window to choose it in; any other name from the page is not taken.
+    if (kind === 'protect' && typeof idea === 'string' && engine.limitIdeas().includes(idea)) { store.updateSettings({ protect: [...store.settings.protect, idea] }); engine.changed(true); return store.settings; }
     const r = await dialog.showOpenDialog(parentWin(), { properties: ['openDirectory'] });
     if (r.canceled || !r.filePaths[0]) return store.settings;
-    const key = kind === 'models' ? 'modelDirs' : 'roots';
+    const key = listOf(kind);
     const list = [...new Set([...store.settings[key], r.filePaths[0]])];
     store.updateSettings({ [key]: list });
     engine.applySchedule();
+    engine.changed(true);
     return store.settings;
   });
   h('removeFolder', (kind, p) => {
-    const key = kind === 'models' ? 'modelDirs' : 'roots';
+    const key = listOf(kind);
     store.updateSettings({ [key]: store.settings[key].filter((x) => x !== p) });
     engine.applySchedule();
+    engine.changed(true);
     return store.settings;
   });
   h('liveWatch', (on, since) => { setLiveWatching(on === true, Number(since) || 0); return true; });
