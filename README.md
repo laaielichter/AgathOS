@@ -92,7 +92,7 @@ pauses agents and closes ports), *Firm*, *Maximum*, or *Custom* (your choice per
 danger). It then fixes dangers right after a scan or an alarm. A config file with comments
 is never rewritten, and a cleaned file is never restored over newer work.
 
-**Stop button, in steps.** Freeze an agent's whole process tree (reversible), resume, stop, block it from the internet, or hold *Pause all agents* (also `Ctrl+Alt+Shift+P` and the tray menu).
+**Stop button, in steps.** Freeze an agent's whole process tree (reversible), resume, stop, block it from the internet, or hold *Pause all agents* (also `Ctrl+Alt+Shift+P` and the tray menu). AgathOS looks afterwards whether it worked: when a program is still running, or still frozen, the window and the log say so and how many.
 
 **AgathOS Guard (optional).** A small helper with admin rights, installed with one UAC prompt. It turns on deep Windows logging (every new process with its full command line, DNS lookups per process; Sysmon if you have it), manages the firewall (block one agent, make an AI server local-only, AI lockdown), reports firewall rules added by other programs, and can freeze processes that run as admin. It runs as SYSTEM from an admin-only folder and only listens on `127.0.0.1` with a token. Removing it restores your previous Windows settings.
 
@@ -112,6 +112,57 @@ turns green when Guard is installed and running.
 ![The Live page](docs/live.png)
 
 *The Live page: what happens on this PC right now, in plain words.*
+
+**Passport and privacy.** Every agent has a *Passport* (on its card): who made it, which version and program runs, whether it approves
+steps by itself, its MCP servers, what the work limits do for it, and what it did in the last two weeks. The privacy part tells where the AI
+runs by default, what can go along, and how often it read private data or sent something out. Every line says how AgathOS knows it: seen here,
+known but not measured, or not known. There is no overall mark, and AgathOS never claims to know what is inside the traffic of a program.
+
+**Two agents, one file.** When two sessions change the same file within a quarter of an hour, AgathOS says so: the last one may have
+written over the work of the first.
+
+**Work limits.** On the *Work limits* page you choose *protected folders*, where agents have no business, not even to read, and
+*work folders*, the only places they should write in. A work folder inside a protected folder stays allowed. How strong a
+limit is depends on the agent, and the page says it for each one:
+
+- **Refused beforehand**: an agent that asks AgathOS before each step. Claude Code does that with the [AgathOS plugin](docs/agents.md) and a key.
+- **Warning afterwards**: AgathOS reads the step a moment later in the agent's log, or in the command line of a program it starts. It
+  can warn and, if you switch that on, freeze the agent. It cannot prevent the step.
+- **Not seen**: agents inside an editor or on another computer.
+
+AgathOS compares the paths an agent writes down. A script that builds a path while it runs, or a link that points somewhere else, is not
+noticed. *Freeze after working on end* stops an agent that works on its own for hours; you say whether it goes on. Nothing is limited until you choose it, and no program or agent can change the choice through AgathOS.
+
+**Try a step, and does it work?** At the bottom of the *Work limits* page you type a command and see what an agent that asks first would hear:
+go on, ask you, or refused, and why. Nothing is run or kept. *Check now* lets AgathOS try its own parts: whether it still watches, tells known dangerous
+steps from ordinary ones, keeps its log unchanged and refuses a visitor without a key. For the stop button it freezes, resumes and stops a small
+program of its own. It shows that these parts work now, not that AgathOS catches everything.
+
+**Restore points.** A copy of a project folder at one moment, for when an agent makes a mess of it. Make one yourself before a big task,
+or let AgathOS make one when an agent starts working in a watched folder (off by default). The *Restore points* page shows what
+was changed, deleted and added since then, and puts back one file or all of it. Before it does, AgathOS makes a point of how things are now,
+so you can go back again. It never deletes a file in your folder, checks every copy before putting it back, and refuses while an agent
+is at work there. Up to 20,000 files and 2 GB per folder and 10 points per folder; files that did not change are stored once.
+`node_modules`, `.git` and the like are left out. The copies stay on this computer, readable by you only, and hold everything in the folder, also `.env`
+files with keys. It is no replacement for a backup: they are on the same disk.
+
+**Flight recorder.** The *Flight recorder* page looks back at each session of an agent: the task, the steps, the files
+that changed, the tests and how they ended, the warnings, and who paused, resumed, stopped or approved it. It puts two
+sources next to each other and keeps them apart: the agent's own log (Claude Code, Codex, Grok Build) and what AgathOS saw
+itself. A file that is in both is confirmed. A file that changed on the disk but that the log does not name is shown on its own,
+for example one that a command deleted; that can also have been you or another program, and the page says so. It
+also says what it could not see: time that AgathOS was not running, a folder it does not watch, two agents in one folder.
+*Ways back* shows the last Git commit from the start of the session and the command to compare with it, and the restore point that goes with the session if there is one.
+
+It keeps little, on this computer only: the task (keys replaced by dots), the kind of each step, names of
+programs and files, and test results. Never the contents of files and never a full command. A recording is deleted after 14 days
+(your choice, never longer than the log), by you at any moment, and not made again after that. The local API and the agent tools
+have no way to it. When a session ends, the hash of its file goes into the event log, so a later change shows; that is a
+sign, not proof against a program that can write as you. *Save report* makes one page of a session to keep or send. Switch it off in Settings.
+
+![A session in the flight recorder](docs/flight.png)
+
+*The files of one session: what AgathOS saw on the disk next to what the agent wrote in its own log.*
 
 **Grok.** *Grok Build* (the `grok` command of xAI) is recognised on Windows and on a Mac, where the
 system shows the file behind the `grok` link instead of the name. AgathOS reads its settings and
@@ -297,6 +348,9 @@ auto-fix. Closing it keeps the safe defaults; *Settings > View > Run setup again
 
 **Also:** a tamper-evident log (hash chain), notifications, tray icon, start with Windows, 20 languages (the top 10 world languages English, 中文, हिन्दी, Español, العربية, Français, বাংলা, Português, Русский and Bahasa Indonesia, plus 日本語, 한국어, Deutsch, Nederlands, Italiano, Türkçe, Polski, Tiếng Việt, Українська and ไทย; Arabic right-to-left), dark and light mode (plus the extra Stealth look), and a local API on `127.0.0.1:47612` for hooks, AI programs and add-ons.
 
+**Next to other tools.** What sandboxes, firewalls and scanners do better, and when to choose them: [COMPETITION.md](COMPETITION.md). What people run into with
+local agents, with links: [115 problems](docs/user-problems.md).
+
 ## Install
 
 Every [release](https://github.com/laaielichter/AgathOS/releases/latest) has the installers attached:
@@ -323,6 +377,7 @@ and works on Windows, macOS and Linux, without the app:
 
 ```
 npx agathos-os check-text README.md
+npx agathos-os check-folder PATH   # a whole repository, before an agent works in it
 npx agathos-os check-action Bash '{"command":"ls"}'
 npm install -g agathos-os     # then just: agathos check-file PATH
 ```
@@ -400,6 +455,9 @@ on Apple chips and on Intel Macs, with or without a graphics card. Settings > Pe
 - **Big folders stay calm.** Scanning a large home folder is done in small pieces, so the window and the stop button keep
   answering. On Windows the list of programs and the network table are asked from Windows directly (a few
   milliseconds) instead of through the slow WMI commands.
+- **The flight recorder stays small.** Measured with made-up steps on a Linux machine with 2 cores (Node 22): 10,000 steps of
+  100 agents in 0.5 seconds, 1,000,000 steps of 10 agents in 22 seconds, no step lost, under 3 MB of memory and under
+  1.5 MB on the disk. Measure your own computer with `node test/bench-flight.js`. All numbers: [BENCHMARKS.md](BENCHMARKS.md).
 
 ## Windows and Mac
 
@@ -408,6 +466,7 @@ on Apple chips and on Intel Macs, with or without a graphics card. Settings > Pe
 | Agents, MCP servers, instruction files, keys, models | yes | yes |
 | Live process watching, intent engine, honesty check | yes | yes (`ps`) |
 | Open AI ports and connections | yes | yes (`netstat`, `lsof` as the way back) |
+| Flight recorder | yes | yes |
 | Worm watch (network sweeps) | yes | yes (`netstat`, `lsof` as the way back) |
 | Freeze, resume, stop an agent | yes | yes (signals) |
 | Autostart check and "turn off" | scheduled tasks | LaunchAgents (`launchctl`) |
@@ -415,10 +474,13 @@ on Apple chips and on Intel Macs, with or without a graphics card. Settings > Pe
 | AgathOS Guard: firewall, block an agent, lockdown, deep logging | yes | no (shown as a step for you) |
 | Chips | Intel/AMD (x64) and Windows on ARM (Snapdragon) | Apple chip and Intel |
 
+More detail for each agent and system, and what was tested where: [docs/compatibility.md](docs/compatibility.md).
+
 ## Limits (honest list)
 
 - Catching a determined, deceptive agent is an open research problem. AgathOS limits damage; it does not promise to catch everything.
 - Without Guard, file and network events are matched to agents by process tree and timing, not by kernel events.
+- The flight recorder puts a changed file down to a session by its folder and the time, not by the program that wrote it. Folders such as `node_modules`, `.git`, `dist` and `build` are not watched. For an agent without a log that AgathOS can read, only the programs it started are recorded.
 - Agents inside VS Code extensions (Cline, Copilot) share the editor's process; their actions are seen through files and config, not per process.
 - Freezing a process can leave a file or git lock half-written. Resume or stop it afterwards.
 - Codex transcripts compressed with zstd need a runtime with zstd support.
@@ -447,12 +509,16 @@ poisoned model file and more) and checks that the app finds them. GitHub Actions
 and ARM), macOS and Linux for every change, and runs this smoke test on the finished Windows apps (Intel/AMD and ARM) and
 on the finished Mac app for the Apple chip (see [Actions](https://github.com/laaielichter/AgathOS/actions)).
 
+`node test/calm-work.js` measures how often AgathOS is wrong, on a fixed set of 136 ordinary steps, 27 dangerous ones and 33 ordinary texts
+in many languages. Now: no false alarm and no dangerous step missed. The rules were improved on
+this same set, so it shows that old mistakes stay away, not how AgathOS does on commands it has never seen. Met a false alarm? Add the command.
+
 `node test/lan-scan-sim.js` tries the worm watch safely, and `node test/bench-os.js` shows how long the watchers take
 on your system.
 
 ## Security
 
-Found a weakness in AgathOS itself? Please report it privately, see [SECURITY.md](SECURITY.md).
+What AgathOS reads and keeps is in [PRIVACY.md](PRIVACY.md). Found a weakness in AgathOS itself? Please report it privately, see [SECURITY.md](SECURITY.md).
 
 ## Support the project
 
