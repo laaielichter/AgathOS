@@ -325,6 +325,8 @@
     flights: () => Promise.resolve({ on: true, days: 14, items: demoFlights.map(({ steps, files, events, tests, ...f }) => ({ ...f, warnings: events.filter((e) => !e.decision).length, decisions: events.filter((e) => e.decision).length })) }),
     flight: (id) => Promise.resolve(demoFlights.find((f) => f.id === id) || null),
     flightReport: () => ok(),
+    tryStep: (c) => Promise.resolve(!c ? null : /rm -rf [~/]/.test(c) ? { decision: 'deny', action: 'DELETE_MANY', why: 'floor' } : /push.*--force/.test(c) ? { decision: 'ask', action: 'GIT_PUSH', why: 'force' } : { decision: 'allow', action: 'EXEC_SHELL', why: 'fine' }),
+    selfCheck: () => Promise.resolve({ at: Date.now(), ok: true, items: [['watch', 'yes'], ['rules', 'yes'], ['log', 'yes'], ['write', 'yes'], ['stop', 'yes'], ['door', 'yes'], ['asks', 'off'], ['flight', 'yes']].map(([k, state]) => ({ k, state })) }),
     flightDelete: (id) => { for (let i = demoFlights.length - 1; i >= 0; i--) if (!id || demoFlights[i].id === id) demoFlights.splice(i, 1); return ok({ n: 1 }); },
     agentTokens: () => Promise.resolve({
       keys: demoKeys.map((k) => ({ ...k })), max: 20, port: 47612,

@@ -1265,6 +1265,44 @@
         L.cover.some((c) => c.id === 'claude-code' && c.cover !== 'before') ? h('p', { class: 'fl-note', text: t('lim.plugin') }) : null));
   }
 
+  // ---------- try a step, and check whether the protection works. Drawn apart from the rest: the state is pushed often, and that must not empty a field ----------
+  const tr = { text: '', res: null, self: null, busy: false, lang: null };
+  const HEARD = { allow: 'calm', ask: 'watch', deny: 'alarm' };
+  const SELF = { yes: 'calm', no: 'alarm', off: 'idle' };
+  async function tryNow() {
+    const text = tr.text;
+    const r = A.tryStep ? await A.tryStep(text) : null;
+    if (text !== tr.text) return;
+    tr.res = r && r.decision ? r : null;
+    drawTry(true);
+  }
+  async function trySelf() {
+    if (tr.busy || !A.selfCheck) return;
+    tr.busy = true; drawTry(true);
+    try { tr.self = await A.selfCheck(); } catch (_) { tr.self = null; }
+    tr.busy = false; drawTry(true);
+  }
+  function drawTry(force) {
+    if (!force && tr.lang === lang) return;
+    tr.lang = lang;
+    const old = $('tryInput');
+    const focus = !!old && document.activeElement === old;
+    const r = tr.res;
+    const input = h('input', { type: 'text', id: 'tryInput', class: 'try-input', dir: 'ltr', spellcheck: 'false', autocomplete: 'off', maxlength: '4000', value: tr.text, placeholder: 'rm -rf build', 'aria-label': t('try.title'),
+      oninput: (e) => { tr.text = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter') tryNow(); } });
+    fill($('limitsTry'),
+      h('section', { class: 'set-group fl-group' }, h('h2', { text: t('try.title') }), h('p', { class: 'set-note', text: t('try.desc') }),
+        h('div', { class: 'try-line' }, input, btn(t('try.go'), tryNow, 'fix')),
+        h('div', { role: 'status' }, r ? h('div', { class: 'try-out' }, h('span', { class: `dot ${HEARD[r.decision]}` }),
+          h('div', null, h('div', { class: 'row-name', text: t('try.' + r.decision) }), h('div', { class: 'row-where', text: `${t('try.why.' + r.why)} (${t('act.' + r.action)})` }))) : null)),
+      h('section', { class: 'set-group fl-group' }, h('h2', { text: t('self.title') }), h('p', { class: 'set-note', text: t('self.desc') }),
+        h('div', { class: 'row-actions' }, btn(t(tr.busy ? 'self.busy' : 'self.go'), trySelf, 'fix')),
+        h('div', { role: 'status' }, tr.self && !tr.busy ? [h('p', { class: `fl-note ${tr.self.ok ? '' : 'alarm'}`, text: `${t(tr.self.ok ? 'self.ok' : 'self.bad')} ${clock(tr.self.at)}` }),
+          h('ul', { class: 'lim-cover' }, tr.self.items.map((x) => h('li', null, h('span', { class: `dot ${SELF[x.state]}` }), h('div', { class: 'row-name', text: t('self.k.' + x.k) }),
+            h('span', { class: 'chip', text: t('self.' + x.state) }))))] : null)));
+    if (focus) { const i = $('tryInput'); i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+  }
+
   // ---------- flight recorder: what an agent did in a session, to look back at ----------
   // The recordings are asked for when this page is open (at most every three seconds); they are not part of the state that is pushed.
   const fl = { list: null, id: null, one: null, tab: 'time', at: 0, busy: false };
@@ -1982,7 +2020,7 @@
     if (view === 'files') renderFiles();
     if (view === 'models') renderModels();
     if (view === 'network') renderNetwork();
-    if (view === 'limits') renderLimits();
+    if (view === 'limits') { renderLimits(); drawTry(); }
     if (view === 'flight') renderFlight();
     if (view === 'restore') renderRestore();
     if (view === 'log') renderLog();

@@ -133,6 +133,11 @@ limit is depends on the agent, and the page says it for each one:
 AgathOS compares the paths an agent writes down. A script that builds a path while it runs, or a link that points somewhere else, is not
 noticed. *Freeze after working on end* stops an agent that works on its own for hours; you say whether it goes on. Nothing is limited until you choose it, and no program or agent can change the choice through AgathOS.
 
+**Try a step, and does it work?** At the bottom of the *Work limits* page you type a command and see what an agent that asks first would hear:
+go on, ask you, or refused, and why. Nothing is run or kept. *Check now* lets AgathOS try its own parts: whether it still watches, tells known dangerous
+steps from ordinary ones, keeps its log unchanged and refuses a visitor without a key. For the stop button it freezes, resumes and stops a small
+program of its own. It shows that these parts work now, not that AgathOS catches everything.
+
 **Restore points.** A copy of a project folder at one moment, for when an agent makes a mess of it. Make one yourself before a big task,
 or let AgathOS make one when an agent starts working in a watched folder (off by default). The *Restore points* page shows what
 was changed, deleted and added since then, and puts back one file or all of it. Before it does, AgathOS makes a point of how things are now,

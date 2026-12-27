@@ -27,6 +27,8 @@ contextBridge.exposeInMainWorld('agathos', {
   ui: call('ui'),
   uiState: call('uiState'),
   verifyLog: call('verifyLog'),
+  tryStep: call('tryStep'),
+  selfCheck: call('selfCheck'),
   flights: call('flights'),
   flight: call('flight'),
   flightDelete: call('flightDelete'),

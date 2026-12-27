@@ -590,3 +590,9 @@ dialog.modal { position: fixed; }
 .ps-row dd { margin: 0; overflow-wrap: anywhere; unicode-bidi: plaintext; }
 .chip.ps-seen { color: var(--calm); border-color: color-mix(in srgb, var(--calm) 50%, transparent); }
 @media (max-width: 760px) { .ps-row { grid-template-columns: 1fr auto; } .ps-row dd { grid-column: 1 / -1; grid-row: 2; } }
+
+/* Try a step, and the check of AgathOS itself (Work limits page) */
+.try-line { display: flex; gap: 10px; margin: 10px 0; flex-wrap: wrap; }
+.try-input { flex: 1 1 260px; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-family: var(--mono); font-size: 13px; }
+.try-input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.try-out { display: grid; grid-template-columns: 14px 1fr; gap: 14px; align-items: start; padding: 6px 0; }
