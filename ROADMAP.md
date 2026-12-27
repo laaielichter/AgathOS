@@ -11,12 +11,11 @@ Where AgathOS is going, and how far each part is. A part is only called tested o
 | Passport and privacy per agent, with how AgathOS knows each line | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
 | Warning when two agents change the same file | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
 | Fewer false alarms: ordinary steps such as `rm -rf node_modules` are no longer refused | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
+| Session report, a limit on working time, and a check of a whole plan for agents | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
 
 ## Next, in this order
 
-1. **Session report**: one page to save or send, from the flight recorder.
-2. **Work sessions**: a time limit and a restore point for an agent that works on its own for hours.
-3. **Try the new pages by hand on a Mac and on Windows.** The automatic tests run there; a person has not looked yet.
+1. **Try the new pages by hand on a Mac and on Windows.** The automatic tests run there; a person has not looked yet.
 
 ## What stays as it is
 

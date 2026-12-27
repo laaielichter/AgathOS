@@ -843,6 +843,14 @@
     "ps.keeps": "निर्माता क्या रखता है",
     "ps.keepsHow": "प्रोग्राम की निजता सेटिंग्स या निर्माता की शर्तें देखें",
     "edit.twice": "{a} और {b} ने थोड़ी ही देर में एक ही फ़ाइल बदली: {file}",
+
+    // session report and working time
+    "fl.warnings": "चेतावनियाँ",
+    "fl.decisions": "फ़ैसले",
+    "fl.tests": "टेस्ट",
+    "lim.time": "लगातार इतने समय काम के बाद रोकें",
+    "lim.timeDesc": "उस एजेंट के लिए जो घंटों अकेले काम करता है। आधे घंटे के विराम के बाद समय फिर से शुरू होता है। आगे बढ़ना है या नहीं, आप तय करते हैं।",
+    "limit.time": "{agent} ने {h} घंटे की सीमा से ज़्यादा लगातार काम किया",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.hi, d);

@@ -843,6 +843,14 @@
     "ps.keeps": "Qué guarda el fabricante",
     "ps.keepsHow": "Mira los ajustes de privacidad del programa o las condiciones del fabricante",
     "edit.twice": "{a} y {b} cambiaron el mismo archivo con poco tiempo de diferencia: {file}",
+
+    // session report and working time
+    "fl.warnings": "Avisos",
+    "fl.decisions": "Decisiones",
+    "fl.tests": "Pruebas",
+    "lim.time": "Congelar tras trabajar sin parar",
+    "lim.timeDesc": "Para un agente que trabaja solo durante horas. Tras media hora de pausa, el tiempo empieza de nuevo. Tú decides si sigue.",
+    "limit.time": "{agent} trabajó sin parar más que el límite de {h} horas",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.es, d);

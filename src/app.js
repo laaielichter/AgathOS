@@ -1257,7 +1257,8 @@
       h('div', { class: 'row-actions' }, btn(t('set.add'), () => A.addFolder(kind), 'fix'), kind === 'protect' ? (L.ideas || []).map((d) => btn(`+ ${base(d)}`, () => A.addFolder('protect', d))) : null));
     fill($('limitsBody'),
       group('protect', s.protect), group('work', s.work),
-      h('section', { class: 'set-group' }, setRow(t('lim.freeze'), sw(s.limitFreeze === true, () => save({ limitFreeze: s.limitFreeze !== true })), t('lim.freezeDesc'))),
+      h('section', { class: 'set-group' }, setRow(t('lim.freeze'), sw(s.limitFreeze === true, () => save({ limitFreeze: s.limitFreeze !== true })), t('lim.freezeDesc')),
+        setRow(t('lim.time'), h('select', { 'aria-label': t('lim.time'), onchange: (e) => save({ workHours: Number(e.target.value) }) }, [0, 1, 2, 4, 8].map((n) => h('option', { value: String(n), selected: (s.workHours || 0) === n, text: n ? `${n} ${t('set.hours')}` : t('off') }))), t('lim.timeDesc'))),
       h('section', { class: 'set-group fl-group' }, h('h2', { text: t('lim.cover') }), h('p', { class: 'set-note', text: t('lim.coverDesc') }),
         L.cover.length ? h('ul', { class: 'lim-cover' }, L.cover.map((c) => h('li', null, h('span', { class: `dot ${COVER[c.cover]}` }), h('div', null, h('div', { class: 'row-name', text: c.name }), h('div', { class: 'row-where', text: t('lim.d.' + c.cover) })),
           h('span', { class: 'chip', text: t('lim.c.' + c.cover) })))) : h('p', { class: 'row-where', text: t('empty') }),
@@ -1362,6 +1363,7 @@
     const tabs = [['time', flightTime], ['files', flightFiles], ['back', flightBack]];
     fill(body,
       h('div', { class: 'row-actions fl-top' }, btn(t('fl.back'), () => { fl.id = null; fl.one = null; fl.all = false; drawFlight(); }),
+        A.flightReport ? btn(t('report.save'), async () => { const r = await A.flightReport(f.id); if (r && r.ok) toast(t('report.saved')); }) : null,
         f.log && A.reveal ? btn(t('fl.openLog'), () => A.reveal(f.log)) : null, btn(t('fl.delete'), () => deleteFlight(f.id), 'danger')),
       h('article', { class: 'card fl-card' },
         h('div', { class: 'fl-head' }, h('h2', { class: 'card-name', text: f.agent }), flightState(f)),

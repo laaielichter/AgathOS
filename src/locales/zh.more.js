@@ -843,6 +843,14 @@
     "ps.keeps": "制造商保存什么",
     "ps.keepsHow": "请查看程序的隐私设置或制造商的条款",
     "edit.twice": "{a} 和 {b} 在短时间内先后更改了同一个文件：{file}",
+
+    // session report and working time
+    "fl.warnings": "警告",
+    "fl.decisions": "决定",
+    "fl.tests": "测试",
+    "lim.time": "连续工作多久后冻结",
+    "lim.timeDesc": "适用于独自工作数小时的智能体。休息半小时后重新计时。由你决定是否继续。",
+    "limit.time": "{agent} 连续工作超过了 {h} 小时的限制",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.zh, d);

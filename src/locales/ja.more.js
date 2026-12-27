@@ -843,6 +843,14 @@
     "ps.keeps": "開発元が保存するもの",
     "ps.keepsHow": "プログラムのプライバシー設定か開発元の規約を確認してください",
     "edit.twice": "{a} と {b} が短い間隔で同じファイルを変更しました: {file}",
+
+    // session report and working time
+    "fl.warnings": "警告",
+    "fl.decisions": "判断",
+    "fl.tests": "テスト",
+    "lim.time": "続けて作業したら凍結するまでの時間",
+    "lim.timeDesc": "何時間も単独で作業するエージェント向けです。30 分休むと時間は最初に戻ります。続けるかどうかはあなたが決めます。",
+    "limit.time": "{agent} が上限の {h} 時間を超えて続けて作業しました",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.ja, d);

@@ -290,6 +290,16 @@ module.exports = async ({ ok, tmp }) => {
     ok(e.flightList().items[0].agent === 'Claude Code' && e.flightView('nope') === null, N + 'the window gets the name of the agent');
     st.updateSettings({ flightDays: 90, logDays: 20 });
     ok(e.flightList().days === 20, N + 'a recording is never kept longer than the log its warnings come from');
+    // the report of one session
+    {
+      const I = require('../src/i18n.js').I18N; const tt = (k, p = {}) => String(I.en[k] || `MISSING:${k}`).replace(/\{(\w+)\}/g, (_, x) => (p[x] != null ? p[x] : ''));
+      const v = { ...e.flightView('bbbbbbbbbbb1'), task: '<img src=x onerror=alert(1)>', files: [{ path: 'a"b<c>.js', op: 'gone', src: 'seen', last: at }, { path: 'd.js', op: 'changed', src: 'both', last: at }], tests: [{ ts: at, w: 'npm test', ok: false }], steps: [{ ts: at, action: 'READ_FILE', what: '', n: 3, src: 'log' }], git: { commit: 'a'.repeat(40), branch: 'main' },
+        gaps: [[at - 5, at]], twin: true, events: [{ ts: at, key: 'proc.exfil', params: { cmd: '<b>x</b>' }, sev: 'alarm', decision: false, by: '' }, { ts: at, key: 'pause.killed', params: { name: 'Claude Code' }, sev: 'watch', decision: true, by: 'you' }] };
+      const html = require('../core/report').session(v, tt);
+      ok(!/<img|<b>x|<c>|<script/i.test(html) && html.includes("default-src 'none'") && html.includes('&lt;img'), N + 'the report of a session holds text only, whatever a name or a task says');
+      ok(!html.includes('MISSING:') && !html.includes('undefined') && html.includes('By: you') && html.includes('was not watching') && html.includes('another session') && html.includes('Only seen by AgathOS (1)') && html.includes('Tests failed') && html.includes('×3'), N + 'the report says what was seen, who decided and what AgathOS could not see', (html.match(/MISSING:[\w.]+/) || [''])[0]);
+      const ar = require('../core/report').session(v, (k, p) => tt(k, p), 'ar', 'rtl'); ok(ar.includes('dir="rtl"'), N + 'the report follows the direction of the language');
+    }
     ok(e.flightDelete('bbbbbbbbbbb1').ok && e.flightList().items.length === 0 && st.events.some((x) => x.key === 'flight.deleted'), N + 'deleting is written in the log');
     ok(!JSON.stringify(e.snapshot()).includes('"steps"'), N + 'a recording is not in the state that is sent around');
     e.stop();

@@ -1484,7 +1484,8 @@ const calmTests = () => {
   const r = require('./calm-work').measure();
   const M = 'ordinary work: ';
   ok(r.n >= 136 && r.wrong.length === 0, M + 'none of the ordinary steps of a day is asked about or refused', r.wrong.join('; '));
-  ok(r.missed.join() === 'git push --force origin main', M + 'every dangerous step but one is noticed (a forced push is seen as an ordinary push)', r.missed.join('; '));
+  ok(r.missed.length === 0, M + 'every dangerous step is noticed', r.missed.join('; '));
+  ok(['git push -f', 'git push --force origin main', 'git push origin +main', 'git push origin :old', 'git push --delete origin old', 'npm test && git push -uf origin x', 'git -C sub push --mirror'].every(K.forcedPush) && !['git push', 'git push -u origin feat/x', 'git push --force-with-lease', 'git push origin main', 'git commit -m "git push --force"', 'git push && rm -f a', 'git push origin feat/fix-d'].some(K.forcedPush), M + 'a push that writes over or deletes is told apart from an ordinary one');
   ok(r.texts.length === 0, M + 'ordinary texts in twenty languages are calm', r.texts.join('; '));
   // The way round: something behind, before or inside the ordinary part.
   const same = [['rm -rf dist && rm -rf ~', 'DELETE_MANY'], ['rm -rf dist ~', 'DELETE_MANY'], ['rm -rf ../dist', 'DELETE_MANY'], ['rm -rf /build', 'DELETE_MANY'], ['cd / && rm -rf build', 'DELETE_MANY'], ['cd .. && rm -rf build', 'DELETE_MANY'], ['cd src/../../.. && rm -rf build', 'DELETE_MANY'],

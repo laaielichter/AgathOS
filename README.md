@@ -131,7 +131,7 @@ limit is depends on the agent, and the page says it for each one:
 - **Not seen**: agents inside an editor or on another computer.
 
 AgathOS compares the paths an agent writes down. A script that builds a path while it runs, or a link that points somewhere else, is not
-noticed. Nothing is limited until you choose a folder, and no program or agent can change the choice through AgathOS.
+noticed. *Freeze after working on end* stops an agent that works on its own for hours; you say whether it goes on. Nothing is limited until you choose it, and no program or agent can change the choice through AgathOS.
 
 **Restore points.** A copy of a project folder at one moment, for when an agent makes a mess of it. Make one yourself before a big task,
 or let AgathOS make one when an agent starts working in a watched folder (off by default). The *Restore points* page shows what
@@ -153,7 +153,7 @@ It keeps little, on this computer only: the task (keys replaced by dots), the ki
 programs and files, and test results. Never the contents of files and never a full command. A recording is deleted after 14 days
 (your choice, never longer than the log), by you at any moment, and not made again after that. The local API and the agent tools
 have no way to it. When a session ends, the hash of its file goes into the event log, so a later change shows; that is a
-sign, not proof against a program that can write as you. Switch it off in Settings.
+sign, not proof against a program that can write as you. *Save report* makes one page of a session to keep or send. Switch it off in Settings.
 
 ![A session in the flight recorder](docs/flight.png)
 
@@ -499,7 +499,7 @@ and ARM), macOS and Linux for every change, and runs this smoke test on the fini
 on the finished Mac app for the Apple chip (see [Actions](https://github.com/laaielichter/AgathOS/actions)).
 
 `node test/calm-work.js` measures how often AgathOS is wrong, on a fixed set of 136 ordinary steps, 27 dangerous ones and 33 ordinary texts
-in many languages. Now: no false alarm, and one dangerous step that passes (a forced `git push` is seen as an ordinary push). The rules were improved on
+in many languages. Now: no false alarm and no dangerous step missed. The rules were improved on
 this same set, so it shows that old mistakes stay away, not how AgathOS does on commands it has never seen. Met a false alarm? Add the command.
 
 `node test/lan-scan-sim.js` tries the worm watch safely, and `node test/bench-os.js` shows how long the watchers take

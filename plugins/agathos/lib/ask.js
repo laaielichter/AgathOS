@@ -346,6 +346,7 @@ function checkAction({ tool, input, cwd } = {}) {
       ? { decision: 'deny', action, reason: `AgathOS: this step ${what}, and a safety rule blocks it.` }
       : { decision: 'ask', action, reason: `AgathOS: this step ${what}, going by the name of the tool. Ask the person first.` };
   }
+  if (action === 'GIT_PUSH' && K.forcedPush((input && (input.command || input.cmd)) || '')) return { decision: 'ask', action, reason: 'AgathOS: this push writes over or deletes what is on the server. Ask the person first.' };
   if (C.ACTIONS[action] && C.ACTIONS[action].sev >= 0.5) return { decision: 'ask', action, reason: `AgathOS: this step ${what}. Ask the person first.` };
   return { decision: 'allow', action };
 }

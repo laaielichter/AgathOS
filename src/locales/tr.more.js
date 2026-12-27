@@ -902,6 +902,14 @@
     "ps.keeps": "Üreticinin sakladıkları",
     "ps.keepsHow": "Programın gizlilik ayarlarına ya da üreticinin koşullarına bak",
     "edit.twice": "{a} ve {b} aynı dosyayı kısa arayla değiştirdi: {file}",
+
+    // session report and working time
+    "fl.warnings": "Uyarılar",
+    "fl.decisions": "Kararlar",
+    "fl.tests": "Testler",
+    "lim.time": "Aralıksız şu kadar çalışınca dondur",
+    "lim.timeDesc": "Saatlerce tek başına çalışan bir aracı için. Yarım saatlik aradan sonra süre yeniden başlar. Devam edip etmeyeceğine sen karar verirsin.",
+    "limit.time": "{agent} {h} saatlik sınırdan daha uzun aralıksız çalıştı",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.tr, d);

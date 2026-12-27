@@ -902,6 +902,14 @@
     "ps.keeps": "Che cosa conserva il produttore",
     "ps.keepsHow": "Guarda le impostazioni di privacy del programma o le condizioni del produttore",
     "edit.twice": "{a} e {b} hanno modificato lo stesso file a breve distanza: {file}",
+
+    // session report and working time
+    "fl.warnings": "Avvisi",
+    "fl.decisions": "Decisioni",
+    "fl.tests": "Test",
+    "lim.time": "Congela dopo un lavoro continuo di",
+    "lim.timeDesc": "Per un agente che lavora da solo per ore. Dopo mezz'ora di pausa il tempo riparte. Decidi tu se continua.",
+    "limit.time": "{agent} ha lavorato di continuo oltre il limite di {h} ore",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.it, d);

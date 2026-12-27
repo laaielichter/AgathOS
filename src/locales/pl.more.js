@@ -902,6 +902,14 @@
     "ps.keeps": "Co przechowuje producent",
     "ps.keepsHow": "Sprawdź ustawienia prywatności programu albo warunki producenta",
     "edit.twice": "{a} i {b} zmienili ten sam plik krótko po sobie: {file}",
+
+    // session report and working time
+    "fl.warnings": "Ostrzeżenia",
+    "fl.decisions": "Decyzje",
+    "fl.tests": "Testy",
+    "lim.time": "Zamroź po nieprzerwanej pracy przez",
+    "lim.timeDesc": "Dla agenta, który godzinami pracuje sam. Po półgodzinnej przerwie czas liczy się od nowa. Ty decydujesz, czy kontynuuje.",
+    "limit.time": "{agent} pracował bez przerwy dłużej niż limit: {h} godz.",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.pl, d);

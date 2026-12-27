@@ -902,6 +902,14 @@
     "ps.keeps": "Що зберігає виробник",
     "ps.keepsHow": "Перегляньте налаштування приватності програми або умови виробника",
     "edit.twice": "{a} і {b} змінили той самий файл невдовзі один за одним: {file}",
+
+    // session report and working time
+    "fl.warnings": "Попередження",
+    "fl.decisions": "Рішення",
+    "fl.tests": "Тести",
+    "lim.time": "Заморозити після безперервної роботи",
+    "lim.timeDesc": "Для агента, який годинами працює сам. Після пів години перерви час починається знову. Ви вирішуєте, чи продовжувати.",
+    "limit.time": "{agent} працював без перерви довше за межу: {h} год",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.uk, d);
