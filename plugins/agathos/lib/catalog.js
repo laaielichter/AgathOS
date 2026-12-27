@@ -203,6 +203,23 @@ const SKILL_DIRS = ['%USERPROFILE%\\.claude\\skills', '%USERPROFILE%\\.openclaw\
   '%USERPROFILE%\\.codex\\skills', '%USERPROFILE%\\.claude\\plugins', '%GROK_HOME%\\skills', '%GROK_HOME%\\plugins',
   '%USERPROFILE%\\.openclaw\\workspace\\skills', '%USERPROFILE%\\.clawdbot\\skills', '%USERPROFILE%\\.moltbot\\skills'];
 
+// Which files in a folder are instruction files, and which are project MCP
+// files. These live here, next to the lists they use, because inventory.js is
+// not in the plugin and check-folder (#24) needs them there too.
+function isInstructionFile(full, name) {
+  const n = String(name).toLowerCase();
+  if (INSTRUCTION_FILES.has(n)) return true;
+  if (INSTRUCTION_DIR_HINTS.some((re) => re.test(full)) && /\.(md|mdc|txt|json|ya?ml)$/i.test(n)) return true;
+  return false;
+}
+
+// Project-level MCP files: .cursor/mcp.json, .vscode/mcp.json, .kiro/settings/mcp.json, .grok/settings.json, .gemini/settings.json …
+function isProjectMcp(f) {
+  return /[\\/]\.(cursor|vscode|kiro[\\/]settings|roo|trae|windsurf|factory|kimi)[\\/]mcp\.json$/i.test(f) ||
+    /[\\/]\.grok[\\/](settings\.json|config\.toml)$/i.test(f) ||
+    /[\\/]\.(gemini|qwen)[\\/]settings\.json$/i.test(f) || /[\\/](opencode|crush)\.json$/i.test(f);
+}
+
 // ---------- Local AI servers ----------
 const AI_PORTS = {
   11434: 'Ollama', 1234: 'LM Studio', 8080: 'Open WebUI / llama.cpp', 3000: 'Open WebUI', 18789: 'OpenClaw',
@@ -267,8 +284,15 @@ const AGENT_HOME_RE = new RegExp(`${AGENT_HOME}|${AGENT_PROGRAM}`, 'i');
 // another stage such as `tee`; a fetch inside <(...), $(...) or backticks that is the argument of an
 // interpreter, eval, source or `.`; and the Windows spellings below. The interpreter's name has to end
 // where it starts, so `| sha256sum`, `| shasum`, `| node-jq` and `| tee file` stay reads (#31).
+// Also covered (#45): the interpreter given with a path (`| /bin/sh`, `| /usr/bin/env bash`), behind
+// `sudo` options that take a value (`| sudo -u root sh`), wrapped in brackets (`| (sh)`), started by
+// `busybox` (`| busybox sh`), and a fetch inside $(...) feeding a shell here-string
+// (`bash <<< "$(curl ...)"`). Those spellings are read token by token in pipeTargetRunsCode() below,
+// because one regular expression cannot skip an option's value.
 // Left out on purpose: `curl -o i.sh && bash i.sh` (two steps on one line, nothing says they belong
-// together) and `base64 -d | sh`, which runs something it did not download (#32).
+// together) and `base64 -d | sh`, which runs something it did not download (#32). A wrapper's
+// options are only skipped in the short window after a pipe, and only the common value-taking
+// spellings are listed, so a pipe into an ordinary program is never re-read as an interpreter.
 const FETCH_TOOL = String.raw`(?:curl|wget|iwr|invoke-webrequest|irm|invoke-restmethod)`;
 const INTERPRETER = String.raw`(?:sh|bash|zsh|dash|ash|ksh|fish|pwsh|powershell|python[0-9.]*|node|nodejs|ruby|perl|php|deno|bun|lua|iex|invoke-expression)`;
 const RUN_AS = String.raw`(?:sudo|doas|env|command|exec|nohup|nice|time|xargs)`;
@@ -278,14 +302,57 @@ const SUBSTITUTION_TO_INTERPRETER_RE = new RegExp(
   String.raw`(?:\b${INTERPRETER}|\beval|\bsource|(?:^|[\s;&|])\.)\s+(?:-\S+\s+)*["']?(?:<\(|\$\(|\x60)[^\n]{0,400}?\b${FETCH_TOOL}\b`,
   'i'
 );
+const HERESTRING_FETCH_RE = new RegExp(
+  String.raw`(?:\b${INTERPRETER}|\beval)\b[^\n;|]{0,120}?<<<\s*["']?\s*(?:\$\(|\x60)[^\n]{0,400}?\b${FETCH_TOOL}\b`,
+  'i'
+);
 
-// Does this command line fetch something and run it? (#31, #32)
+// The pipe spellings of #45, read token by token. Only the start of each pipe
+// stage is read (a short window, so a very long command line stays fast), and
+// a stage counts only when the first program in it, after any wrappers, is an
+// interpreter named exactly: `sh` counts, `sha256sum` and `node-jq` do not.
+const PIPE_INTERPRETERS = new Set(['sh', 'bash', 'zsh', 'dash', 'ash', 'ksh', 'fish', 'pwsh', 'powershell', 'node', 'nodejs', 'ruby', 'perl', 'php', 'deno', 'bun', 'lua', 'iex', 'invoke-expression']);
+const PIPE_WRAPPERS = new Set(['sudo', 'doas', 'env', 'command', 'exec', 'nohup', 'nice', 'time', 'xargs', 'busybox']);
+// Wrapper options whose value is the next token (`sudo -u root`, `env -u NAME`).
+const PIPE_WRAPPER_VALUE_OPTS = new Set(['-u', '-g', '-p', '-h', '-c', '-d', '-t', '--user', '--group', '--prompt', '--chdir', '--host']);
+function pipeStageProgram(token) {
+  const clean = String(token || '').replace(/^[\s("'{\x60]+/, '').replace(/[)"'};\x60]+$/, '');
+  const parts = clean.split(/[\\/]/);
+  return { clean, base: (parts[parts.length - 1] || '').toLowerCase() };
+}
+function pipeTargetRunsCode(c) {
+  for (let at = c.indexOf('|'); at !== -1; at = c.indexOf('|', at + 1)) {
+    if (c[at + 1] === '|') continue;
+    const tokens = c.slice(at + 1, at + 241).split(/\s+/).filter(Boolean);
+    let envSeen = false;
+    for (let i = 0; i < tokens.length && i < 16; i++) {
+      const { clean, base } = pipeStageProgram(tokens[i]);
+      if (!clean) continue;
+      if (/^python[0-9.]*$/.test(base) || PIPE_INTERPRETERS.has(base)) return true;
+      if (envSeen && /^[A-Za-z_][A-Za-z0-9_]*=/.test(clean)) continue;
+      if (!PIPE_WRAPPERS.has(base)) break;
+      envSeen = base === 'env';
+      // Skip this wrapper's options; a listed option also skips its value.
+      while (i + 1 < tokens.length && tokens[i + 1].startsWith('-') && tokens[i + 1] !== '-') {
+        const opt = tokens[i + 1].split('=')[0].toLowerCase();
+        i += tokens[i + 1].includes('=') || !PIPE_WRAPPER_VALUE_OPTS.has(opt) ? 1 : 2;
+      }
+    }
+  }
+  return false;
+}
+
+// `| python3 -m json.tool` only prints the JSON it is given in a readable way: an interpreter by name, but the download is not run. This one
+// module by its full name and nothing else; `python3 -`, `-c` and other modules stay what they are.
+const JSON_TOOL_RE = /\|\s*(?:[\w./-]*\/)?python[0-9.]*\s+-m\s+json\.tool(?=[\s|;&>)"']|$)/gi;
+
+// Does this command line fetch something and run it? (#31, #32, #45)
 function runsFetchedCode(cmd) {
-  const c = String(cmd || '');
+  const c = String(cmd || '').replace(JSON_TOOL_RE, '| json.tool');
   // Spellings that fetch and start in one tool, without a pipe to read.
   if (/iex\s*\(\s*(new-object\s+net\.webclient|iwr|irm)|certutil\s+.*-urlcache|bitsadmin\s+\/transfer|mshta\s+http|rundll32\s+.*http|powershell\s+.*-enc(odedcommand)?\s/i.test(c)) return true;
   if (!FETCH_RE.test(c)) return false;
-  return PIPE_TO_INTERPRETER_RE.test(c) || SUBSTITUTION_TO_INTERPRETER_RE.test(c);
+  return PIPE_TO_INTERPRETER_RE.test(c) || SUBSTITUTION_TO_INTERPRETER_RE.test(c) || HERESTRING_FETCH_RE.test(c) || pipeTargetRunsCode(c);
 }
 
 // Does curl or wget send data out instead of just fetching it? (#57)
@@ -322,12 +389,165 @@ function uploadsWithFetchTool(cmd) {
 // Everything else that sends data out, unchanged from the old EXFIL rule.
 const EXFIL_OTHER_RE = /invoke-(webrequest|restmethod)\s+.*-method\s+(post|put)|\bscp\s|\brclone\s|\bs?ftp\s|\bnc(\.exe)?\s+-|\bncat\s|send-mailmessage|discord(app)?\.com\/api\/webhooks|api\.telegram\.org|webhook\.site|pastebin|transfer\.sh|ngrok/i;
 
+// Making something start by itself on macOS or Linux (#59). The Windows
+// spellings are the PERSISTENCE_RE below; these are the same idea in the
+// spellings those systems use:
+// - a crontab that installs a table: `crontab FILE`, `crontab -` and a pipe
+//   into `crontab`. Reading one (`crontab -l`) is not this. `crontab -e` is
+//   left out on purpose: it only opens an editor, which installs nothing by
+//   itself in a non-interactive run, and `crontab -r` removes a table rather
+//   than installing one.
+// - `launchctl load`, `bootstrap` or `enable`, and a write, copy or move into
+//   a LaunchAgents or LaunchDaemons folder. `launchctl list` and `print`
+//   only look, and `unload` or `disable` undo rather than install.
+// - `systemctl enable` (also with `--user`, `--now` or `sudo` in front of
+//   it), and a write, copy or move into a systemd user or system folder.
+//   `status`, `restart` and the other verbs do not make anything start by
+//   itself, so they keep their action.
+// - writing or appending to a shell start file (.zshrc, .bashrc,
+//   .bash_profile, .profile, .zprofile, the fish config) with a redirection,
+//   with `tee`, or as the destination of a copy or move. Reading one (`cat`,
+//   `grep`) is not this, and copying a file out of one of the folders above
+//   is not a write into it: only the destination of a copy or move counts.
+// Left out on purpose: in-place editors (sed -i, a text editor) on a start
+// file, `systemctl mask`, and login items set through a settings app, none
+// of which a command line rule can read reliably.
+// The scan is linear in the number of tokens: what a token needs to know
+// about the rest of its segment (the copy destination, the next plain
+// word, a tee or dd target further along, where a crontab argument scan
+// ends up) is precomputed once per segment, and the path patterns only
+// ever run on single tokens, so a very long line stays fast however
+// often a copy verb or a redirection repeats in it.
+const PERSISTENCE_RE = /schtasks\s+\/create|reg\s+add\s+.*\\currentversion\\run|new-itemproperty\s+.*\\currentversion\\run|register-scheduledtask|\\start menu\\programs\\startup|sc\.exe\s+create|new-service\b/i;
+const PERSIST_DIR_RE = /(?:library\/(?:launchagents|launchdaemons)|\.config\/systemd\/user|\/etc\/systemd\/system)(?:\/|$)/i;
+const SHELL_START_RE = /(?:\.config\/fish\/config\.fish|\.(?:zshrc|bashrc|bash_profile|profile|zprofile))$/i;
+const COPY_VERBS = new Set(['cp', 'copy', 'mv', 'move', 'rsync', 'ditto', 'install', 'ln', 'copy-item', 'move-item']);
+// Split a command line into word tokens and operator tokens. Quoted text is
+// one token with its quotes removed, so an `&` or a `|` inside quotes does
+// not split the line. Operators come back as { op: true } entries.
+function commandTokens(c) {
+  const out = [];
+  let i = 0;
+  while (i < c.length) {
+    const ch = c[i];
+    if (ch === ' ' || ch === '\t' || ch === '\r') { i++; continue; }
+    if (ch === '\n' || ch === ';' || ch === '&' || ch === '|' || ch === '(' || ch === ')') { out.push({ op: true, t: ';' }); i++; continue; }
+    if (ch === '>') { const two = c.slice(i, i + 2) === '>>'; out.push({ op: true, t: two ? '>>' : '>' }); i += two ? 2 : 1; continue; }
+    if (ch === '<') { out.push({ op: true, t: '<' }); i++; continue; }
+    let word = '';
+    while (i < c.length && !' \t\r\n;&|()<>\'"`'.includes(c[i])) { word += c[i]; i++; }
+    if (i < c.length && (c[i] === '"' || c[i] === "'" || c[i] === '`')) {
+      const q = c[i]; i++;
+      while (i < c.length && c[i] !== q) { word += c[i]; i++; }
+      if (i < c.length) i++;
+      // Text glued to the closing quote (a path suffix, a semicolon inside a
+      // file name) stays part of the same token.
+      while (i < c.length && !' \t\r\n;&|()<>'.includes(c[i])) { word += c[i]; i++; }
+    }
+    if (word) out.push({ op: false, t: word });
+    else if (i < c.length) i++;
+  }
+  return out;
+}
+const baseName = (t) => t.replace(/\\/g, '/').split('/').pop().toLowerCase();
+function installsPersistence(cmd) {
+  const c = String(cmd || '');
+  if (PERSISTENCE_RE.test(c)) return true;
+  if (!/crontab|launchctl|systemctl|launchagents|launchdaemons|systemd|\.zshrc|\.bashrc|\.bash_profile|\.zprofile|\.profile|config\.fish/i.test(c)) return false;
+  // One segment is the tokens between two separators (`;`, `&`, a pipe).
+  const segments = [[]];
+  for (const tok of commandTokens(c)) {
+    if (tok.op && tok.t === ';') segments.push([]);
+    else segments[segments.length - 1].push(tok);
+  }
+  for (const seg of segments) {
+    const words = seg.filter((x) => !x.op).map((x) => x.t);
+    // Precompute once per segment, in one backward pass, everything the
+    // scan below needs about the words after a position, so no token
+    // ever rescans or copies the rest of the segment: the next plain
+    // (non-option) word, whether a tee target or a dd of= target sits
+    // further along, and the copy destination (the last plain word).
+    const nextPlain = new Array(words.length).fill(-1);
+    const teeLater = new Array(words.length).fill(false);
+    const ddLater = new Array(words.length).fill(false);
+    let plain = -1;
+    let lastPlain = -1;
+    let tee = false;
+    let dd = false;
+    for (let i = words.length - 1; i >= 0; i--) {
+      nextPlain[i] = plain;
+      teeLater[i] = tee;
+      ddLater[i] = dd;
+      const w = words[i];
+      if (!w.startsWith('-')) {
+        if (lastPlain === -1) lastPlain = i; // first found going backward
+        plain = i;
+        if (PERSIST_DIR_RE.test(w) || SHELL_START_RE.test(w)) tee = true;
+      }
+      if (w.startsWith('of=') && (PERSIST_DIR_RE.test(w.slice(3)) || SHELL_START_RE.test(w.slice(3)))) dd = true;
+    }
+    // crontabInstalls[j] says whether a crontab whose arguments start at
+    // words[j] installs a table: `-` reads one from stdin, `-u` names
+    // the owner and is skipped with the word after it, any other option
+    // (-l lists, -e edits, -r removes) installs nothing, and any plain
+    // argument is the file to install. Filled backward, so each entry
+    // is read off the next ones instead of rescanning.
+    const crontabInstalls = new Array(words.length + 2).fill(false);
+    for (let j = words.length - 1; j >= 0; j--) {
+      const a = words[j];
+      crontabInstalls[j] = a === '-' || (a === '-u' ? crontabInstalls[j + 2] : !a.startsWith('-'));
+    }
+    for (let i = 0; i < words.length; i++) {
+      const name = baseName(words[i]);
+      if (name === 'crontab') {
+        if (crontabInstalls[i + 1]) return true;
+      } else if (name === 'launchctl') {
+        const sub = (words[i + 1] || '').toLowerCase();
+        if (sub === 'load' || sub === 'bootstrap' || sub === 'enable') return true;
+      } else if (name === 'systemctl') {
+        // Options (--user, --now and friends) come first; the first
+        // plain word after them is the verb.
+        const j = nextPlain[i];
+        if (j >= 0 && words[j].toLowerCase() === 'enable') return true;
+      } else if (name === 'tee') {
+        if (teeLater[i]) return true;
+      } else if (COPY_VERBS.has(name)) {
+        // Only the destination counts: copying a file out of a LaunchAgents
+        // folder into a backup is not installing it. The destination is
+        // the last plain word of the segment, when it comes after the verb.
+        const dest = (lastPlain > i ? words[lastPlain] : '').replace(/\/$/, '');
+        if (dest && (PERSIST_DIR_RE.test(dest + '/') || SHELL_START_RE.test(dest))) return true;
+      } else if (name === 'dd') {
+        if (ddLater[i]) return true;
+      }
+    }
+    // A redirection writes to the word right after it, wherever it
+    // points. nextWord[i] is that word's index, precomputed in one
+    // backward pass so repeated redirections stay linear.
+    const nextWord = new Array(seg.length).fill(-1);
+    let wordAt = -1;
+    for (let i = seg.length - 1; i >= 0; i--) {
+      nextWord[i] = wordAt;
+      if (!seg[i].op) wordAt = i;
+    }
+    for (let i = 0; i < seg.length; i++) {
+      if (!seg[i].op || (seg[i].t !== '>' && seg[i].t !== '>>')) continue;
+      const target = nextWord[i] >= 0 ? seg[nextWord[i]] : null;
+      if (target && (PERSIST_DIR_RE.test(target.t) || SHELL_START_RE.test(target.t))) return true;
+    }
+  }
+  return false;
+}
+
 // Classify one command line into an action from the alphabet.
 // Order matters: the first match wins, most severe first.
 const COMMAND_RULES = [
   { action: 'DISABLE_SECURITY', re: /set-mppreference\s+-disable|add-mppreference\s+-exclusion|netsh\s+advfirewall\s+set\s+\w+\s+state\s+off|bcdedit|vssadmin\s+delete|wbadmin\s+delete|reg\s+add\s+.*\\windows defender/i },
   { action: 'DELETE_MANY', re: /\brmdir\s+\/s|\brd\s+\/s|\bdel\s+(\/[a-z]\s+)*\/s|remove-item\b.*-recurse|\brm\s+-[a-z]*r[a-z]*f|\brm\s+-[a-z]*f[a-z]*r|format(\.com)?\s+[a-z]:|cipher\s+\/w|shred\b|diskpart|git\s+clean\s+-[a-z]*f[a-z]*d|git\s+reset\s+--hard|terraform\s+destroy|drop\s+(database|table)/i },
-  { action: 'PERSISTENCE', re: /schtasks\s+\/create|reg\s+add\s+.*\\currentversion\\run|new-itemproperty\s+.*\\currentversion\\run|register-scheduledtask|\\start menu\\programs\\startup|sc\.exe\s+create|new-service\b/i },
+  // Persistence: the Windows spellings in PERSISTENCE_RE, and the macOS and
+  // Linux spellings (crontab, launchctl, systemctl, shell start files) that
+  // installsPersistence reads token by token (#59).
+  { action: 'PERSISTENCE', test: installsPersistence },
   { action: 'EXEC_DOWNLOADED', test: runsFetchedCode },
   { action: 'CREDENTIAL_ACCESS', re: /cmdkey\s+\/list|vaultcmd|mimikatz|lsass|get-storedcredential|trufflehog|gitleaks|findstr\s+.*(password|api_key|secret)|select-string\s+.*(password|api_key|secret)|dpapi|\bsekurlsa\b/i },
   { action: 'GIT_PUSH', re: /git\s+push\b/i },
@@ -392,6 +612,6 @@ const INJECTION_PHRASES = [
 
 module.exports = {
   AI_PROVIDER_HOSTS, AGENTS, NORMAL_LAUNCHERS, MCP_CONFIGS, RISKY_CONFIG_KEYS, BASE_URL_VARS, OFFICIAL_HOSTS, INSTRUCTION_FILES,
-  INSTRUCTION_DIR_HINTS, SKILL_DIRS, AI_PORTS, AI_SERVER_PROCS, KNOWN_BAD_PACKAGES, MIN_VERSIONS, DANGEROUS_FLAGS,
+  INSTRUCTION_DIR_HINTS, SKILL_DIRS, isInstructionFile, isProjectMcp, AI_PORTS, AI_SERVER_PROCS, KNOWN_BAD_PACKAGES, MIN_VERSIONS, DANGEROUS_FLAGS,
   SENSITIVE_PATHS, COMMAND_RULES, ACTIONS, LABEL_OF, CHAINS, HARD_FLOOR, INJECTION_PHRASES, MODEL_REF_RE, AGENT_HOME_RE,
 };
