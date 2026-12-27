@@ -93,10 +93,30 @@ function create(env = process.env, { timeout } = {}) {
     port: cfg.port,
     checkText: (text, source) => either(() => api('POST', '/v1/check-text', { text, source }), () => Ask.checkText(text, { file: source })),
     checkFile: (p) => either(() => api('POST', '/v1/check-file', { path: p }), () => Ask.checkFile(p)),
+    // A whole folder (#24) is checked here alone, also with a key: it needs
+    // nothing from the app's state, and there is no route for it in api.js.
+    checkFolder: async (p) => {
+      const l = Ask.checkFolder(p);
+      return l.ok === false ? { ...clean(l), mode: 'standalone' } : done('standalone', l);
+    },
     checkAction: async (tool, input, cwd, agent) => {
       const r = await api('POST', '/v1/check', { agent, tool, input, cwd });
       if (r.ok && r.data && typeof r.data.decision === 'string') return done('app', r.data);
       return done('standalone', Ask.checkAction({ tool, input, cwd }), cfg.token ? `${r.message || WHY.other} The checks of this program alone were used.` : '');
+    },
+    // A whole plan at once: every step gets the answer that checkAction gives, and the plan the most careful of them.
+    checkPlan: async (steps, cwd, agent) => {
+      const out = [];
+      let mode = 'app';
+      let note = '';
+      for (const s of steps) {
+        const api1 = await api('POST', '/v1/check', { agent, tool: s.tool, input: s.input, cwd });
+        const r = api1.ok && api1.data && typeof api1.data.decision === 'string' ? api1.data : Ask.checkAction({ tool: s.tool, input: s.input, cwd });
+        if (r !== api1.data) { mode = 'standalone'; if (cfg.token) note = `${api1.message || WHY.other} The checks of this program alone were used for a part.`; }
+        out.push({ step: out.length + 1, decision: r.decision, action: r.action, ...(r.reason ? { reason: r.reason } : {}) });
+      }
+      const has = (d) => out.some((x) => x.decision === d);
+      return done(mode, { decision: has('deny') ? 'deny' : has('ask') ? 'ask' : 'allow', steps: out }, note);
     },
     status: () => needsApp(() => api('GET', '/v1/status')),
     agents: () => needsApp(() => api('GET', '/v1/agents')),
