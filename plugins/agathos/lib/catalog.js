@@ -325,9 +325,13 @@ function pipeTargetRunsCode(c) {
   return false;
 }
 
+// `| python3 -m json.tool` only prints the JSON it is given in a readable way: an interpreter by name, but the download is not run. This one
+// module by its full name and nothing else; `python3 -`, `-c` and other modules stay what they are.
+const JSON_TOOL_RE = /\|\s*(?:[\w./-]*\/)?python[0-9.]*\s+-m\s+json\.tool(?=[\s|;&>)"']|$)/gi;
+
 // Does this command line fetch something and run it? (#31, #32, #45)
 function runsFetchedCode(cmd) {
-  const c = String(cmd || '');
+  const c = String(cmd || '').replace(JSON_TOOL_RE, '| json.tool');
   // Spellings that fetch and start in one tool, without a pipe to read.
   if (/iex\s*\(\s*(new-object\s+net\.webclient|iwr|irm)|certutil\s+.*-urlcache|bitsadmin\s+\/transfer|mshta\s+http|rundll32\s+.*http|powershell\s+.*-enc(odedcommand)?\s/i.test(c)) return true;
   if (!FETCH_RE.test(c)) return false;
