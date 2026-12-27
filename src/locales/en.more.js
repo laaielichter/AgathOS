@@ -844,6 +844,14 @@
     "ps.keeps": "What the maker keeps",
     "ps.keepsHow": "Look at the privacy settings of the program or the terms of the maker",
     "edit.twice": "{a} and {b} changed the same file shortly after each other: {file}",
+
+    // session report and working time
+    "fl.warnings": "Warnings",
+    "fl.decisions": "Decisions",
+    "fl.tests": "Tests",
+    "lim.time": "Freeze after working on end for",
+    "lim.timeDesc": "For an agent that works on its own for hours. After a pause of half an hour the time starts again. You decide whether it goes on.",
+    "limit.time": "{agent} worked on end for longer than the limit of {h} hours",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.en, d);

@@ -843,6 +843,14 @@
     "ps.keeps": "Что хранит разработчик",
     "ps.keepsHow": "Посмотрите настройки приватности программы или условия разработчика",
     "edit.twice": "{a} и {b} изменили один и тот же файл вскоре друг за другом: {file}",
+
+    // session report and working time
+    "fl.warnings": "Предупреждения",
+    "fl.decisions": "Решения",
+    "fl.tests": "Тесты",
+    "lim.time": "Заморозить после непрерывной работы",
+    "lim.timeDesc": "Для агента, который часами работает сам. После получаса перерыва время начинается заново. Вы решаете, продолжать ли.",
+    "limit.time": "{agent} работал без перерыва дольше предела: {h} ч",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.ru, d);

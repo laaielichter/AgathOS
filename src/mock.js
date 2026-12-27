@@ -324,6 +324,7 @@
     restoreCompare: (id) => ok({ id, folder: '~\\projects\\demo', at: m(27), changed: ['README.md', 'package-lock.json', 'src/config.ts'], gone: ['old/notes.md'], added: ['src/setup.ts'], missed: [], n: { changed: 3, gone: 1, added: 1 } }),
     flights: () => Promise.resolve({ on: true, days: 14, items: demoFlights.map(({ steps, files, events, tests, ...f }) => ({ ...f, warnings: events.filter((e) => !e.decision).length, decisions: events.filter((e) => e.decision).length })) }),
     flight: (id) => Promise.resolve(demoFlights.find((f) => f.id === id) || null),
+    flightReport: () => ok(),
     flightDelete: (id) => { for (let i = demoFlights.length - 1; i >= 0; i--) if (!id || demoFlights[i].id === id) demoFlights.splice(i, 1); return ok({ n: 1 }); },
     agentTokens: () => Promise.resolve({
       keys: demoKeys.map((k) => ({ ...k })), max: 20, port: 47612,

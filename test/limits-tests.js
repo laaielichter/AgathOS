@@ -73,5 +73,29 @@ module.exports = async ({ ok, tmp }) => {
   e.inventory.agents = ['claude-code', 'codex', 'cline', 'ollama', 'grok-bot'].map((id) => ({ id, reasons: [], dirs: [] }));
   ok(e.limitCover().map((x) => `${x.id}:${x.cover}`).join() === 'claude-code:before,cline:none,codex:after,grok-bot:none', N + 'engine: for each agent it says what the limit really does', JSON.stringify(e.limitCover()));
   ok(!JSON.stringify(require('../core/agentview').events(st.events)).includes('Docs'), N + 'an AI program that asks for the events does not learn which folders are protected');
+  // an agent that only asked, and went on after the "no"
+  e.limitSaid.clear(); st.events.length = 0;
+  e.checkToolCall({ agent: 'codex', tool: 'Read', input: { file_path: path.join(doc, 'z.txt') }, cwd: work });
+  e.limitStep('codex', { tool: 'Read', input: { file_path: path.join(doc, 'z.txt') }, cwd: work, action: 'READ_FILE' });
+  ok(ev('limit.read').length === 1 && e.limitCover().find((x) => x.id === 'codex').cover === 'after', N + 'engine: a program that asks but is not held back is still reported when it goes on');
+
+  // ---------- working time ----------
+  const T = 'working time: ';
+  const t = Date.now(); let ice = [];
+  e.freezeAgent = async (id, why) => { ice.push(`${id}:${why}`); return { ok: true }; };
+  e.procs.roots.set(1, { agent: { id: 'claude-code', root: true }, proc: { p: 1, t: 1 }, flags: [] });
+  const s = { id: 'ccccccccccc1', agentId: 'claude-code', file: '/w', task: 'Long', cwd: work, firstTs: t - 3 * 3600000 };
+  e.flight.watchSince = 0;
+  for (let i = 180; i >= 0; i -= 10) e.flight.step(s, { ts: t - i * 60000, tool: 'Read', action: 'READ_FILE', files: [] });
+  await e.workTime(t);
+  ok(!ice.length, T + 'without a limit nothing happens');
+  st.updateSettings({ workHours: 4 }); await e.workTime(t);
+  ok(!ice.length, T + 'three hours is within a limit of four');
+  st.updateSettings({ workHours: 2 }); await e.workTime(t); await e.workTime(t + 60000);
+  ok(ice.join() === 'claude-code:limit' && ev('limit.time').length === 1 && ev('limit.time')[0].params.h === 2, T + 'an agent that worked longer than the limit is frozen, once', ice.join());
+  ice = []; e.workFrom.clear();
+  e.flight.step(s, { ts: t + 45 * 60000, tool: 'Read', action: 'READ_FILE', files: [] }); await e.workTime(t + 46 * 60000);
+  ok(!ice.length, T + 'after half an hour of rest the time starts again');
+  st.updateSettings({ workHours: 99 }); ok(st.settings.workHours === 24, T + 'the limit stays within a day');
   e.stop();
 };

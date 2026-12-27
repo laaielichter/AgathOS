@@ -229,4 +229,12 @@ function classifyTool(name, input, cwd) {
   return 'EXEC_SHELL';
 }
 
-module.exports = { classifyCommand, classifyTool, isShellTool, dangerousFlags, sensitivePath, insideProject };
+// A push that writes over or deletes what is on the server. (--force-with-lease refuses when somebody else pushed in between: that is ordinary.)
+function forcedPush(cmd) {
+  for (const m of plain(String(cmd || '')).matchAll(/\bgit\s+(?:-\S+\s+\S+\s+)*push\b([^;&|\n]*)/g)) {
+    if (/\s(?:--force(?=\s|$)|--mirror\b|--delete\b|-[a-z]*[fd][a-z]*(?=\s|$)|\+\S|:\S)/.test(m[1])) return true;
+  }
+  return false;
+}
+
+module.exports = { forcedPush, classifyCommand, classifyTool, isShellTool, dangerousFlags, sensitivePath, insideProject };

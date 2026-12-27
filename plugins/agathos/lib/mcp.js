@@ -59,6 +59,22 @@ const TOOLS = [
     run: (c, a) => (typeof a.tool === 'string' && a.tool ? c.checkAction(a.tool.slice(0, 100), a.input && typeof a.input === 'object' && !Array.isArray(a.input) ? a.input : {}, text(a.cwd, 1000)) : bad('tool must be the name of a tool.')),
   },
   {
+    name: 'agathos_check_plan', title: 'Ask whether a whole plan is safe',
+    description: 'The same question as agathos_check_action for up to 20 steps at once, before you start on a bigger task. Returns allow, ask or deny for every step, '
+      + 'and for the plan the most careful of these. It looks at each step alone and does not know what an earlier step changes. An allowed plan is no permission '
+      + 'for steps that are not in it. This tool does nothing itself.',
+    inputSchema: obj({
+      steps: { type: 'array', minItems: 1, maxItems: 20, description: 'The steps in order.', items: obj({ tool: { type: 'string', description: 'The name of the tool, for example Bash.' }, input: { type: 'object', description: 'Its input, for example {"command": "npm test"}.' } }, ['tool']) },
+      cwd: { type: 'string', description: 'The folder you work in (optional).' },
+    }, ['steps']),
+    annotations: { title: 'Ask whether a whole plan is safe', ...READ_ONLY },
+    run: (c, a) => {
+      const ok = Array.isArray(a.steps) && a.steps.length > 0 && a.steps.length <= 20 && a.steps.every((s) => s && typeof s === 'object' && typeof s.tool === 'string' && s.tool);
+      if (!ok) return bad('steps must be a list of 1 to 20 steps, each with the name of a tool.');
+      return c.checkPlan(a.steps.map((s) => ({ tool: s.tool.slice(0, 100), input: s.input && typeof s.input === 'object' && !Array.isArray(s.input) ? s.input : {} })), text(a.cwd, 1000));
+    },
+  },
+  {
     name: 'agathos_status', title: 'State of this PC',
     description: 'The state of this PC as AgathOS sees it: its six watchers (calm, watch or alarm), whether agents are paused and which agents run. '
       + 'Needs a running AgathOS and a key.',

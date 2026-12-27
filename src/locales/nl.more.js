@@ -844,6 +844,14 @@
     "ps.keeps": "Wat de maker bewaart",
     "ps.keepsHow": "Kijk bij de privacy-instellingen van het programma of in de voorwaarden van de maker",
     "edit.twice": "{a} en {b} wijzigden kort na elkaar hetzelfde bestand: {file}",
+
+    // session report and working time
+    "fl.warnings": "Waarschuwingen",
+    "fl.decisions": "Besluiten",
+    "fl.tests": "Tests",
+    "lim.time": "Bevries na onafgebroken werken van",
+    "lim.timeDesc": "Voor een agent die uren zelfstandig werkt. Na een half uur rust begint de tijd opnieuw. Jij beslist of hij verder mag.",
+    "limit.time": "{agent} werkte langer onafgebroken dan de grens van {h} uur",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.nl, d);

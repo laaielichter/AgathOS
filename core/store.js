@@ -20,6 +20,7 @@ const DEFAULT_SETTINGS = {
   autoRestore: false,         // make a restore point when an agent starts working in a watched folder (core/restore.js)
   protect: [],                // work limits: folders that agents must stay out of (core/limits.js)
   work: [],                   // work limits: the only folders agents should write in (empty: no such limit)
+  workHours: 0,               // work limits: freeze an agent that worked this many hours on end (0: no such limit)
   limitFreeze: false,         // freeze an agent that goes for something in a protected folder
   notify: 'notify',           // log | notify | ask
   notifyLevel: 'alarm',       // pop-ups for: alarm (danger only) | watch (danger and attention)
@@ -52,7 +53,7 @@ const DEFAULT_SETTINGS = {
 
 // A settings file that was edited by hand, or half written, must not break the timers
 // (an interval of 600 hours or more overflows and then fires every millisecond).
-const LIMITS = { pollSeconds: [2, 60], fullScanHours: [1, 168], massDeleteThreshold: [1, 1000], logDays: [1, 365], flightDays: [1, 365] };
+const LIMITS = { pollSeconds: [2, 60], fullScanHours: [1, 168], massDeleteThreshold: [1, 1000], logDays: [1, 365], flightDays: [1, 365], workHours: [0, 24] };
 function sanitize(s) {
   for (const [k, [lo, hi]] of Object.entries(LIMITS)) {
     const n = Number(s[k]);

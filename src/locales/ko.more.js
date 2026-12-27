@@ -843,6 +843,14 @@
     "ps.keeps": "만든 곳이 보관하는 것",
     "ps.keepsHow": "프로그램의 개인정보 설정이나 만든 곳의 약관을 확인하세요",
     "edit.twice": "{a}와(과) {b}이(가) 잇달아 같은 파일을 바꿨습니다: {file}",
+
+    // session report and working time
+    "fl.warnings": "경고",
+    "fl.decisions": "결정",
+    "fl.tests": "테스트",
+    "lim.time": "쉬지 않고 일하면 동결할 시간",
+    "lim.timeDesc": "몇 시간씩 혼자 일하는 에이전트용입니다. 30분 쉬면 시간이 다시 시작됩니다. 계속할지는 내가 정합니다.",
+    "limit.time": "{agent}이(가) 제한인 {h}시간보다 오래 쉬지 않고 일했습니다",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.ko, d);

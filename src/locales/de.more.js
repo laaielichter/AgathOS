@@ -843,6 +843,14 @@
     "ps.keeps": "Was der Hersteller speichert",
     "ps.keepsHow": "Sieh in den Datenschutz-Einstellungen des Programms oder den Bedingungen des Herstellers nach",
     "edit.twice": "{a} und {b} haben kurz nacheinander dieselbe Datei geändert: {file}",
+
+    // session report and working time
+    "fl.warnings": "Warnungen",
+    "fl.decisions": "Entscheidungen",
+    "fl.tests": "Tests",
+    "lim.time": "Einfrieren nach ununterbrochener Arbeit von",
+    "lim.timeDesc": "Für einen Agenten, der stundenlang allein arbeitet. Nach einer halben Stunde Pause beginnt die Zeit neu. Du entscheidest, ob er weitermacht.",
+    "limit.time": "{agent} hat länger am Stück gearbeitet als die Grenze von {h} Stunden",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.de, d);

@@ -21,7 +21,7 @@ const { ProcessWatch } = require('./processes');
 const { FileWatch } = require('./watchfs');
 const { Transcripts } = require('./transcripts');
 const { IntentEngine, thresholds } = require('./intent');
-const { classifyTool, isShellTool } = require('./classify');
+const { classifyTool, isShellTool, forcedPush } = require('./classify');
 const remedy = require('./remedy');
 const { DownloadGuard } = require('./dlguard');
 const { LanScanWatch } = require('./worm');
@@ -33,6 +33,9 @@ const { Limits, whole } = require('./limits');
 const passport = require('./passport');
 const { RestorePoints } = require('./restore');
 
+// Programs whose hook really holds a step back until AgathOS answered. Any other program that asks may still go on after a "no", so a step of
+// it that is seen later is reported all the same.
+const HELD_BACK = new Set(['claude-code']);
 const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
 const RANK = { calm: 0, watch: 1, alarm: 2 };
 const worst = (list) => list.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'calm');
@@ -96,6 +99,7 @@ class Engine {
     this.restoreSeen = new Set();   // sessions that were looked at for a restore point by itself
     this.limits = new Limits(() => this.store.settings);
     this.edits = new Map();         // file -> { session, agent, ts }: who changed it last, for two agents in one file
+    this.workFrom = new Map();      // agent -> since when its working time counts
     this.limitSaid = new Map();     // agent + kind + folder -> when it was reported
     this.limitRefused = [];         // steps that were refused beforehand: the log of the agent names them as well, but they were not done
     this.flight = new FlightRecorder({
@@ -173,7 +177,7 @@ class Engine {
       liveNet: once(async () => { if (this.liveWatching && Date.now() - this.lastNetPoll > 4000) await this.pollNetwork(); }),
       // The recorder looks right after the logs were read, so a file that changed can be put next to the step that changed it.
       transcripts: once(async () => { try { this.transcripts.poll(); } finally { await this.flight.tick(); } }),
-      minute: once(async () => { this.intent.tick(); this.intent.honestyCheck(this.transcripts.recent()); this.changed(); }),
+      minute: once(async () => { await this.workTime(); this.intent.tick(); this.intent.honestyCheck(this.transcripts.recent()); this.changed(); }),
       guard: once(() => this.pollGuard()),
       worm: once(() => this.pollWorm()),
     });
@@ -779,6 +783,22 @@ class Engine {
     return true;
   }
 
+  // An agent that worked for longer than the person wants, without a pause of half an hour: it is frozen, and the person says whether it
+  // goes on. After that the time starts again. Counted from what the flight recorder saw, so an agent without steps is not counted.
+  async workTime(now = Date.now()) {
+    const h = this.store.settings.workHours;
+    if (!h) return;
+    const running = new Set(this.procs.runningAgents().map((r) => r.agent.id));
+    for (const f of this.flight.list()) {
+      if (!f.live || !running.has(f.agentId) || this.paused.has(f.agentId) || now - f.last > 10 * 60000) continue;
+      const from = Math.max(f.work || f.start, this.workFrom.get(f.agentId) || 0);
+      if (f.last - from < h * 3600000) continue;
+      this.workFrom.set(f.agentId, now);
+      this.event({ key: 'limit.time', sev: 'watch', watcher: 'proc', params: { agent: this.agentName(f.agentId), h }, agentId: f.agentId });
+      await this.freezeAgent(f.agentId, 'limit');
+    }
+  }
+
   // For the window: what the limits do for each agent. before: it asks first and is refused; after: AgathOS sees its steps later;
   // none: it works inside another program or on another computer, and its steps are not seen.
   limitCover() {
@@ -1212,6 +1232,7 @@ class Engine {
       return { ok: false, left: left.length };
     }
     this.paused.delete(agentId);
+    this.workFrom.set(agentId, Date.now());
     this.event({ key: 'pause.resumed', sev: 'calm', watcher: 'proc', params: { name: this.agentName(agentId), by }, agentId });
     this.changed(true);
     return { ok: true };
@@ -1341,9 +1362,9 @@ class Engine {
     const agentId = String(agent || 'unknown');
     const action = classifyTool(tool, input || {}, cwd);
     const lim = this.limitOf({ tool, input, cwd, action });
-    if (C.AGENTS.some((a) => a.id === agentId)) this.store.state.asked[agentId] = Date.now();
+    if (HELD_BACK.has(agentId)) this.store.state.asked[agentId] = Date.now();
     if (lim && lim.kind === 'protect') {
-      this.limitRefused.push({ agentId, path: lim.path, at: Date.now() });
+      if (HELD_BACK.has(agentId)) this.limitRefused.push({ agentId, path: lim.path, at: Date.now() });
       if (this.limitRefused.length > 500) this.limitRefused.shift();
       this.limitTell(agentId, 'limit.refused', lim);
       return { decision: 'deny', action, reason: 'AgathOS: this folder is protected by the person. Work somewhere else, or ask the person.' };
@@ -1355,6 +1376,7 @@ class Engine {
     if (this.paused.has(agentId) || this.pausedAll) return { decision: 'deny', action, reason: 'AgathOS: agents are paused by the user' };
     if (C.HARD_FLOOR[action]) return { decision: 'ask', action, reason: `AgathOS: risky step (${action}), the name of the tool sounds dangerous` };
     if (lim) return { decision: 'ask', action, reason: 'AgathOS: this writes outside the work folders the person chose' };
+    if (action === 'GIT_PUSH' && forcedPush((input && (input.command || input.cmd)) || '')) return { decision: 'ask', action, reason: 'AgathOS: this push writes over or deletes what is on the server' };
     if (C.ACTIONS[action].sev >= 0.5 || v.state === 'alarm') return { decision: 'ask', action, reason: `AgathOS: risky step (${action}), score ${v.score}` };
     return { decision: 'allow', action };
   }

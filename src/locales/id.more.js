@@ -843,6 +843,14 @@
     "ps.keeps": "Apa yang disimpan pembuatnya",
     "ps.keepsHow": "Lihat pengaturan privasi program atau ketentuan pembuatnya",
     "edit.twice": "{a} dan {b} mengubah file yang sama dalam waktu berdekatan: {file}",
+
+    // session report and working time
+    "fl.warnings": "Peringatan",
+    "fl.decisions": "Keputusan",
+    "fl.tests": "Tes",
+    "lim.time": "Bekukan setelah bekerja tanpa henti selama",
+    "lim.timeDesc": "Untuk agen yang bekerja sendiri berjam-jam. Setelah jeda setengah jam, waktunya mulai lagi. Kamu yang memutuskan apakah ia lanjut.",
+    "limit.time": "{agent} bekerja tanpa henti melebihi batas {h} jam",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.id, d);

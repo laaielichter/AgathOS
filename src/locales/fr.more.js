@@ -843,6 +843,14 @@
     "ps.keeps": "Ce que l’éditeur conserve",
     "ps.keepsHow": "Voyez les réglages de confidentialité du programme ou les conditions de l’éditeur",
     "edit.twice": "{a} et {b} ont modifié le même fichier à peu d’intervalle : {file}",
+
+    // session report and working time
+    "fl.warnings": "Alertes",
+    "fl.decisions": "Décisions",
+    "fl.tests": "Tests",
+    "lim.time": "Geler après un travail continu de",
+    "lim.timeDesc": "Pour un agent qui travaille seul pendant des heures. Après une demi-heure de pause, le temps repart à zéro. Vous décidez s’il continue.",
+    "limit.time": "{agent} a travaillé en continu plus longtemps que la limite de {h} heures",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.fr, d);

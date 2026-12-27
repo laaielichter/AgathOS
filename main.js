@@ -639,6 +639,17 @@ function wireIpc() {
   // Flight recorder. Looking and deleting are for a person in this window; there is no way to a recording from the local API.
   h('flights', () => engine.flightList());
   h('flight', (id) => engine.flightView(String(id)));
+  h('flightReport', async (id) => {
+    const v = engine.flightView(String(id));
+    if (!v) return { ok: false, error: 'gone' };
+    const d = new Date(v.start);
+    const day = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    const r = await dialog.showSaveDialog(parentWin(), { defaultPath: path.join(app.getPath('documents'), `AgathOS-session-${v.agentId}-${day}.html`), filters: [{ name: 'HTML', extensions: ['html'] }] });
+    if (r.canceled || !r.filePath) return { ok: false, cancelled: true };
+    fs.writeFileSync(r.filePath, report.session(v, tt, uiLang, uiLang === 'ar' ? 'rtl' : 'ltr'), 'utf8');
+    shell.showItemInFolder(r.filePath);
+    return { ok: true };
+  });
   h('flightDelete', async (id) => {
     const one = typeof id === 'string';
     const r = await dialog.showMessageBox(parentWin(), { type: 'warning', buttons: [tt(one ? 'fl.delete' : 'fl.deleteAll'), tt('cancel')], defaultId: 1, cancelId: 1, message: tt(one ? 'confirm.flight' : 'confirm.flightAll') });

@@ -902,6 +902,14 @@
     "ps.keeps": "สิ่งที่ผู้ผลิตเก็บ",
     "ps.keepsHow": "ดูการตั้งค่าความเป็นส่วนตัวของโปรแกรมหรือข้อกำหนดของผู้ผลิต",
     "edit.twice": "{a} และ {b} เปลี่ยนไฟล์เดียวกันในเวลาใกล้กัน: {file}",
+
+    // session report and working time
+    "fl.warnings": "คำเตือน",
+    "fl.decisions": "การตัดสินใจ",
+    "fl.tests": "การทดสอบ",
+    "lim.time": "แช่แข็งหลังทำงานต่อเนื่อง",
+    "lim.timeDesc": "สำหรับเอเจนต์ที่ทำงานเองนานหลายชั่วโมง หลังพักครึ่งชั่วโมงจะเริ่มนับใหม่ คุณเป็นผู้ตัดสินใจว่าจะให้ทำต่อหรือไม่",
+    "limit.time": "{agent} ทำงานต่อเนื่องนานเกินขีดจำกัด {h} ชั่วโมง",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.th, d);

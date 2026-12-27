@@ -259,6 +259,7 @@ class FlightRecorder {
     if (!f) return;
     if (x.ts <= (this.resumeAt(f, s.id))) return;      // already recorded before a restart
     if (f.end && x.ts > f.end) { f.end = 0; f.why = ''; }
+    if (!f.work || x.ts - f.last > QUIET_END) f.work = x.ts;      // working time starts again after half an hour of rest
     f.counts[x.action] = (f.counts[x.action] || 0) + 1;
     const files = (x.files || []).filter(Boolean).slice(0, 200).map((p) => this.nameOf(f, p));
     let what = files.length === 1 ? files[0] : '';
@@ -374,6 +375,7 @@ class FlightRecorder {
     if (f.end && when > f.end) { f.end = 0; f.why = ''; }
     f.counts[action] = (f.counts[action] || 0) + 1;
     f.programs++;
+    if (!f.work || when - f.last > QUIET_END) f.work = when;
     this.addStep(f, when, action, programOf(detail), 'seen');
     f.last = Math.max(f.last, when);
     f.dirty = true;
@@ -459,13 +461,13 @@ class FlightRecorder {
   // ---------- on the disk ----------
   summary(f) {
     return { v: 1, id: f.id, kind: f.kind, agentId: f.agentId, task: f.task, cwd: f.cwd, start: f.start, last: f.last, end: f.end, why: f.why, savedAt: f.savedAt,
-      nFiles: f.nf + f.filesMore, nTests: f.tests.length, nFailed: f.tests.filter((t) => !t.ok).length, nSteps: Object.values(f.counts).reduce((a, b) => a + b, 0), counts: { ...f.counts } };
+      nFiles: f.nf + f.filesMore, nTests: f.tests.length, nFailed: f.tests.filter((t) => !t.ok).length, nSteps: Object.values(f.counts).reduce((a, b) => a + b, 0), counts: { ...f.counts }, work: f.work || 0 };
   }
 
   save(f) {
     f.savedAt = this.now();
     const head = this.summary(f);
-    const { v, id, kind, agentId, task, cwd, start, last, end, why, savedAt, dirty, stopAt, nFiles, nTests, nFailed, nSteps, counts, ...rest } = f;
+    const { v, id, kind, agentId, task, cwd, start, last, end, why, savedAt, dirty, stopAt, nFiles, nTests, nFailed, nSteps, counts, work, ...rest } = f;
     const txt = `${JSON.stringify(head)}\n${JSON.stringify(rest)}\n`;
     try {
       fs.mkdirSync(this.dir, { recursive: true, mode: 0o700 });

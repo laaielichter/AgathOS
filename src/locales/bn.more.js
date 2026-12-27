@@ -843,6 +843,14 @@
     "ps.keeps": "নির্মাতা কী রাখে",
     "ps.keepsHow": "প্রোগ্রামের গোপনীয়তা সেটিংস বা নির্মাতার শর্ত দেখুন",
     "edit.twice": "{a} ও {b} অল্প ব্যবধানে একই ফাইল বদলেছে: {file}",
+
+    // session report and working time
+    "fl.warnings": "সতর্কতা",
+    "fl.decisions": "সিদ্ধান্ত",
+    "fl.tests": "টেস্ট",
+    "lim.time": "টানা এতক্ষণ কাজের পর থামান",
+    "lim.timeDesc": "যে এজেন্ট ঘণ্টার পর ঘণ্টা একা কাজ করে তার জন্য। আধ ঘণ্টা বিরতির পর সময় আবার শুরু হয়। চলবে কি না আপনি ঠিক করবেন।",
+    "limit.time": "{agent} {h} ঘণ্টার সীমার চেয়ে বেশি সময় টানা কাজ করেছে",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.bn, d);

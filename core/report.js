@@ -50,4 +50,60 @@ ul{margin:0;padding-inline-start:18px}li.alarm{color:#B4233F}li.watch{color:#975
 </body></html>`;
 }
 
-module.exports = { build, esc };
+// ---------- one session of the flight recorder ----------
+// v: what the window shows of a recording (engine.flightView). Nothing is added to it: what AgathOS could not see is in the page too.
+function session(v, tt, lang = 'en', dir = 'ltr') {
+  const pad = (n) => String(n).padStart(2, '0');
+  const time = (ts) => { const d = new Date(ts); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+  const when = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${time(ts)}`; };
+  const words = (key, params) => {
+    const p = { ...(params || {}) };
+    if (p.action) p.action = tt('act.' + p.action);
+    if (p.next) p.next = tt('act.' + p.next);
+    if (p.chain) p.chain = tt('chain.' + p.chain);
+    if (p.labels) p.labels = String(p.labels).split('+').map((l) => tt('label.' + l)).join(' + ');
+    return tt(key, p).replace(/\s{2,}/g, ' ').trim();
+  };
+  const src = { both: 'fl.src.both', log: 'fl.src.log', seen: 'fl.src.seen' };
+  const notes = [];
+  if (v.sealed === false) notes.push(tt('fl.broken'));
+  if (v.kind === 'proc') notes.push(tt('fl.note.proc'));
+  for (const [a, b] of v.gaps || []) notes.push(tt('fl.note.gap', { a: when(a), b: when(b) }));
+  if (v.partial) notes.push(tt('fl.note.partial'));
+  if (v.kind === 'log' && !v.watched) notes.push(tt('fl.note.folder'));
+  if (v.shared) notes.push(tt('fl.note.shared'));
+  if (v.twin) notes.push(tt('fl.note.twin'));
+  if (v.dropped || v.filesMore) notes.push(tt('fl.note.more', { s: v.dropped, f: v.filesMore }));
+  const warnings = (v.events || []).filter((e) => !e.decision);
+  const decisions = (v.events || []).filter((e) => e.decision);
+  const table = (rows) => (rows.length ? `<table><tbody>${rows.join('')}</tbody></table>` : `<p class="dim">${esc(tt('report.none'))}</p>`);
+  const files = ['seen', 'both', 'log'].map((k) => {
+    const list = (v.files || []).filter((f) => f.src === k);
+    return list.length ? `<h3>${esc(tt(src[k]))} (${list.length})</h3>${k === 'seen' ? `<p class="dim">${esc(tt('fl.seenNote'))}</p>` : ''}${table(list.map((f) => `<tr><td class="${f.op === 'gone' ? 'alarm' : ''}">${esc(tt('fl.op.' + f.op))}</td><td><bdi>${esc(f.path)}</bdi></td><td class="dim">${time(f.last)}</td></tr>`))}` : '';
+  }).join('') || `<p class="dim">${esc(tt('report.none'))}</p>`;
+  const git = v.git && v.git.commit ? `<p>${esc(tt('fl.git', { c: v.git.commit.slice(0, 7), b: v.git.branch || '-' }))}</p><p class="dim">${esc(tt('fl.gitWarn'))}</p>` : '';
+  return `<!doctype html>
+<html lang="${esc(lang)}" dir="${esc(dir)}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'">
+<title>${esc(v.agent)} · ${esc(when(v.start))}</title>
+<style>
+body{font-family:"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;margin:32px auto;max-width:900px;padding:0 20px;color:#151A2E;background:#fff;line-height:1.5}
+h1{font-family:Georgia,serif;font-weight:400;font-size:30px;margin:0 0 4px}h2{font-family:Georgia,serif;font-weight:400;font-size:21px;margin:28px 0 8px;border-bottom:2px solid #D9A93A;padding-bottom:4px}h3{font-size:15px;margin:16px 0 4px}
+table{width:100%;border-collapse:collapse;font-size:14px}td{text-align:start;vertical-align:top;padding:6px 8px;border-bottom:1px solid #DCE0EC;overflow-wrap:anywhere}
+.dim{color:#5A6282;font-size:13px}.alarm{color:#B4233F}.watch{color:#975B0A}.task{font-size:18px;margin:10px 0}.note{border-inline-start:3px solid #DCE0EC;padding-inline-start:10px;color:#5A6282;font-size:13px;margin:6px 0}
+</style></head><body>
+<h1>${esc(v.agent)}</h1>
+<div class="dim">${esc(when(v.start))} – ${esc(when(v.end || v.last))} · <bdi>${esc(v.cwd || '')}</bdi> · AgathOS</div>
+<p class="task"><bdi>${esc(v.task || tt('fl.noTask'))}</bdi></p>
+<p>${esc(tt('fl.nFiles', { n: v.nFiles }))} · ${esc(tt('fl.nTests', { n: v.nTests, f: v.nFailed }))} · ${esc(tt('fl.nWarn', { n: warnings.length }))} · ${esc(tt('fl.nDec', { n: decisions.length }))}</p>
+${notes.map((n) => `<p class="note">${esc(n)}</p>`).join('')}
+<h2>${esc(tt('fl.warnings'))}</h2>${table(warnings.map((e) => `<tr><td class="dim">${when(e.ts)}</td><td class="${esc(e.sev)}">${esc(words(e.key, e.params))}</td></tr>`))}
+<h2>${esc(tt('fl.decisions'))}</h2>${table(decisions.map((e) => `<tr><td class="dim">${when(e.ts)}</td><td>${esc(words(e.key, e.params))}</td><td class="dim">${e.by ? esc(tt('fl.by', { who: tt('fl.by.' + e.by) })) : ''}</td></tr>`))}
+<h2>${esc(tt('fl.tab.files'))}</h2>${files}
+<h2>${esc(tt('fl.tests'))}</h2>${table((v.tests || []).map((x) => `<tr><td class="dim">${when(x.ts)}</td><td class="${x.ok ? '' : 'watch'}">${esc(tt(x.ok ? 'fl.testOk' : 'fl.testBad'))}</td><td>${esc(x.w || '')}</td></tr>`))}
+<h2>${esc(tt('fl.tab.time'))}</h2>${table((v.steps || []).map((x) => `<tr><td class="dim">${when(x.ts)}</td><td>${esc(tt('act.' + x.action))}${x.n > 1 ? ` ×${x.n}` : ''}</td><td><bdi>${esc(x.what || '')}</bdi></td><td class="dim">${x.src === 'log' ? '' : esc(tt(src[x.src]))}</td></tr>`))}
+${git ? `<h2>${esc(tt('fl.tab.back'))}</h2>${git}` : ''}
+</body></html>`;
+}
+
+module.exports = { build, session, esc };

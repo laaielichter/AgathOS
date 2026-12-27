@@ -902,6 +902,14 @@
     "ps.keeps": "Nhà sản xuất lưu những gì",
     "ps.keepsHow": "Xem cài đặt quyền riêng tư của chương trình hoặc điều khoản của nhà sản xuất",
     "edit.twice": "{a} và {b} đã đổi cùng một tệp cách nhau không lâu: {file}",
+
+    // session report and working time
+    "fl.warnings": "Cảnh báo",
+    "fl.decisions": "Quyết định",
+    "fl.tests": "Kiểm thử",
+    "lim.time": "Đóng băng sau khi làm liên tục",
+    "lim.timeDesc": "Dành cho tác nhân tự làm việc nhiều giờ. Sau nửa giờ nghỉ, thời gian tính lại từ đầu. Bạn quyết định nó có tiếp tục không.",
+    "limit.time": "{agent} đã làm liên tục lâu hơn giới hạn {h} giờ",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.vi, d);

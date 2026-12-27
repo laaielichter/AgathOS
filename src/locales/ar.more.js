@@ -843,6 +843,14 @@
     "ps.keeps": "ما يحتفظ به المطوّر",
     "ps.keepsHow": "راجع إعدادات الخصوصية في البرنامج أو شروط المطوّر",
     "edit.twice": "غيّر {a} و{b} الملف نفسه بفارق قصير: {file}",
+
+    // session report and working time
+    "fl.warnings": "التحذيرات",
+    "fl.decisions": "القرارات",
+    "fl.tests": "الاختبارات",
+    "lim.time": "التجميد بعد عمل متواصل مدته",
+    "lim.timeDesc": "لوكيل يعمل وحده لساعات. بعد نصف ساعة من التوقف يبدأ الوقت من جديد. أنت تقرر هل يستمر.",
+    "limit.time": "عمل {agent} دون توقف أكثر من الحد البالغ {h} ساعات",
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = d;
   else Object.assign(root.I18N.ar, d);
