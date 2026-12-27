@@ -11,7 +11,7 @@ Where AgathOS is going, and how far each part is. A part is only called tested o
 | Passport and privacy per agent, with how AgathOS knows each line | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
 | Warning when two agents change the same file | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
 | Fewer false alarms: ordinary steps such as `rm -rf node_modules` are no longer refused | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
-| Session report, a limit on working time, and a check of a whole plan for agents | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
+| Session report, a limit on working time, and a check of a whole plan for agents | merged, not released yet | Windows, Windows on ARM, Linux (automatic tests); macOS waits for a free machine |
 
 ## Next, in this order
 
