@@ -343,6 +343,9 @@ auto-fix. Closing it keeps the safe defaults; *Settings > View > Run setup again
 
 **Also:** a tamper-evident log (hash chain), notifications, tray icon, start with Windows, 20 languages (the top 10 world languages English, 中文, हिन्दी, Español, العربية, Français, বাংলা, Português, Русский and Bahasa Indonesia, plus 日本語, 한국어, Deutsch, Nederlands, Italiano, Türkçe, Polski, Tiếng Việt, Українська and ไทย; Arabic right-to-left), dark and light mode (plus the extra Stealth look), and a local API on `127.0.0.1:47612` for hooks, AI programs and add-ons.
 
+**Next to other tools.** What sandboxes, firewalls and scanners do better, and when to choose them: [COMPETITION.md](COMPETITION.md). What people run into with
+local agents, with links: [115 problems](docs/user-problems.md).
+
 ## Install
 
 Every [release](https://github.com/laaielichter/AgathOS/releases/latest) has the installers attached:
@@ -448,7 +451,7 @@ on Apple chips and on Intel Macs, with or without a graphics card. Settings > Pe
   milliseconds) instead of through the slow WMI commands.
 - **The flight recorder stays small.** Measured with made-up steps on a Linux machine with 2 cores (Node 22): 10,000 steps of
   100 agents in 0.5 seconds, 1,000,000 steps of 10 agents in 22 seconds, no step lost, under 3 MB of memory and under
-  1.5 MB on the disk. Measure your own computer with `node test/bench-flight.js`.
+  1.5 MB on the disk. Measure your own computer with `node test/bench-flight.js`. All numbers: [BENCHMARKS.md](BENCHMARKS.md).
 
 ## Windows and Mac
 
@@ -464,6 +467,8 @@ on Apple chips and on Intel Macs, with or without a graphics card. Settings > Pe
 | Signature check | Authenticode | `codesign` |
 | AgathOS Guard: firewall, block an agent, lockdown, deep logging | yes | no (shown as a step for you) |
 | Chips | Intel/AMD (x64) and Windows on ARM (Snapdragon) | Apple chip and Intel |
+
+More detail for each agent and system, and what was tested where: [docs/compatibility.md](docs/compatibility.md).
 
 ## Limits (honest list)
 
@@ -507,7 +512,7 @@ on your system.
 
 ## Security
 
-Found a weakness in AgathOS itself? Please report it privately, see [SECURITY.md](SECURITY.md).
+What AgathOS reads and keeps is in [PRIVACY.md](PRIVACY.md). Found a weakness in AgathOS itself? Please report it privately, see [SECURITY.md](SECURITY.md).
 
 ## Support the project
 
