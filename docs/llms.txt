@@ -11,6 +11,11 @@ It also has a flight recorder: per session of an agent the task, steps, changed 
 - [README](https://github.com/laaielichter/AgathOS/blob/main/README.md): full feature list, install steps, local API, limits
 - [Letting AI programs use AgathOS](https://github.com/laaielichter/AgathOS/blob/main/docs/agents.md): Claude Code plugin, MCP server, command line; agents can only read and ask, never decide
 - [Security policy](https://github.com/laaielichter/AgathOS/blob/main/SECURITY.md)
+- [Privacy: what is read, kept and sent](https://github.com/laaielichter/AgathOS/blob/main/PRIVACY.md)
+- [What works with which agent and system](https://github.com/laaielichter/AgathOS/blob/main/docs/compatibility.md)
+- [Next to other tools](https://github.com/laaielichter/AgathOS/blob/main/COMPETITION.md)
+- [Measurements](https://github.com/laaielichter/AgathOS/blob/main/BENCHMARKS.md)
+- [Problems people have with local AI agents](https://github.com/laaielichter/AgathOS/blob/main/docs/user-problems.md)
 
 ## Download
 - [Latest release](https://github.com/laaielichter/AgathOS/releases/latest): Windows (Intel/AMD and ARM) installers and macOS disk images (Apple chip and Intel)
