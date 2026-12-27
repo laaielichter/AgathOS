@@ -4,7 +4,7 @@ Only what was really measured, with the command to do it yourself. Your computer
 
 ## Flight recorder
 
-`node test/bench-flight.js`, 27 December 2026, version 0.14.1 plus the changes that come after it. Linux x64, 2 cores, Node 22.24.
+`node test/bench-flight.js`, 27 December 2026, version 0.15.0. Linux x64, 2 cores, Node 22.24.
 The steps are made up; the code that handles them is the real code.
 
 | Agents | Steps | Time | One round of new steps (p99) | Extra memory | On the disk | Steps lost |
