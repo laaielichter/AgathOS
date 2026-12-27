@@ -64,6 +64,26 @@ module.exports = async ({ ok, tmp }) => {
     fs.unlinkSync(path.join(proj, 'deep'));
   }
   {
+    // A change that does not show in the size or the time of writing: right after the point, and by a program that sets the time back.
+    const old = new Date(Date.now() - 86400000);
+    const twin = async (name, limits, pause) => {
+      const q = mk(name, limits); put('twin.txt', 'aaaa'); const file = path.join(proj, 'twin.txt'); fs.utimesSync(file, old, old);
+      await new Promise((r) => setTimeout(r, pause));
+      const p = await q.create(proj);
+      await new Promise((r) => setTimeout(r, pause));
+      const calm = !(await q.compare(p.id)).changed.length;
+      fs.writeFileSync(file, 'bbbb'); fs.utimesSync(file, old, old);
+      const seen = (await q.compare(p.id)).changed.includes('twin.txt');
+      const p2 = await q.create(proj);
+      const own = q.read(p2.id).files.find((f) => f[0] === 'twin.txt')[3] !== q.read(p.id).files.find((f) => f[0] === 'twin.txt')[3];
+      const back = await q.restore(p.id, ['twin.txt']);
+      return calm && seen && own && back.n === 1 && fs.readFileSync(file, 'utf8') === 'aaaa';
+    };
+    ok(await twin('twin1', undefined, 0), N + 'a change right after the point is noticed, also with the same size and time');
+    ok(await twin('twin2', { settle: 0 }, 60), N + 'a program that sets the time of a file back does not hide its change');
+    fs.unlinkSync(path.join(proj, 'twin.txt'));
+  }
+  {
     // two jobs at once, and the number of points
     const q = mk('many', { points: 3 });
     const [a, b] = await Promise.all([q.create(proj), q.create(proj)]);
