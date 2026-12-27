@@ -15,7 +15,7 @@ const { pipeline } = require('stream/promises');
 const U = require('./util');
 
 const SKIP = new Set(['node_modules', '.git', '.hg', '.svn', 'venv', '.venv', '__pycache__', '.next', '.cache', '.gradle', 'target', '$RECYCLE.BIN', 'System Volume Information']);
-const LIMITS = { files: 20000, bytes: 2 * 1024 ** 3, file: 200 * 1024 ** 2, points: 10 };
+const LIMITS = { files: 20000, bytes: 2 * 1024 ** 3, file: 200 * 1024 ** 2, points: 10, settle: 3000 };
 const ID = /^[a-f0-9]{16}$/;
 const HASH = /^[a-f0-9]{64}$/;
 const FOLD = U.IS_WIN || U.IS_MAC;
@@ -53,6 +53,7 @@ class RestorePoints {
   }
 
   async scan(folder) {
+    const at = Date.now();
     const job = U.walkSteps(folder, { maxDepth: 40, maxFiles: this.limits.files + 1, skipDirs: SKIP });
     const names = await U.runCooperative(job);
     const out = [];
@@ -65,9 +66,16 @@ class RestorePoints {
       const rel = path.relative(folder, f).split(path.sep).join('/');
       if (st.size > this.limits.file) { big.push(rel); continue; }
       bytes += st.size;
-      out.push({ rel, full: f, size: st.size, mtime: Math.round(st.mtimeMs), mode: st.mode & 0o777 });
+      out.push({ rel, full: f, size: st.size, mtime: Math.round(st.mtimeMs), ctime: Math.round(st.ctimeMs), mode: st.mode & 0o777 });
     }
-    return { files: out, bytes, big, over: names.length > this.limits.files || bytes > this.limits.bytes };
+    return { at, files: out, bytes, big, over: names.length > this.limits.files || bytes > this.limits.bytes };
+  }
+
+  // May a file be taken for the same without reading it? Only with the same size and times, and when those times were already in the past
+  // when the point looked (`seen`): a clock can stand still for a moment, on some disks two seconds, and then a change does not show in them.
+  // The time of the last write can be set back by a program, the time of the last change of any kind (ctime) cannot in an ordinary way.
+  untouched(f, [, size, mtime, , , ctime], seen) {
+    return f.size === size && f.mtime === mtime && f.ctime === ctime && Math.max(mtime, ctime) < (seen || 0) - this.limits.settle;
   }
 
   // Read a file once: its hash, and (to) a copy.
@@ -92,29 +100,30 @@ class RestorePoints {
     try { const d = await fs.promises.statfs(path.dirname(this.dir)); if (d.bavail * d.bsize < s.bytes * 1.2 + 100 * 1024 ** 2) return { ok: false, error: 'space' }; } catch (_) { /* the system does not say how much is free */ }
     fs.mkdirSync(path.join(this.dir, 'points'), { recursive: true, mode: 0o700 });
     fs.mkdirSync(path.join(this.dir, 'objects'), { recursive: true, mode: 0o700 });
-    // A file with the size and time of the last point is the same file: it is not read again.
+    // A file that is untouched since the last point is not read again.
     const last = this.list().find((p) => same(p.folder, root));
-    const known = new Map(last ? this.read(last.id).files.map((f) => [f[0], f]) : []);
+    const prev = last ? this.read(last.id) : { files: [] };
+    const known = new Map(prev.files.map((f) => [f[0], f]));
     const files = [];
     const missed = [...s.big];
     for (const f of s.files) {
       this.busy.done++;
       const k = known.get(f.rel);
-      if (k && k[1] === f.size && k[2] === f.mtime && U.exists(this.objectFile(k[3]))) { files.push([f.rel, f.size, f.mtime, k[3], f.mode]); continue; }
+      if (k && this.untouched(f, k, prev.seen) && U.exists(this.objectFile(k[3]))) { files.push([f.rel, f.size, f.mtime, k[3], f.mode, f.ctime]); continue; }
       const tmp = path.join(this.dir, 'objects', `tmp-${crypto.randomBytes(8).toString('hex')}`);
       try {
         const hash = await this.hashOf(f.full, tmp);
         const obj = this.objectFile(hash);
         if (U.exists(obj)) fs.unlinkSync(tmp);
         else { fs.mkdirSync(path.dirname(obj), { recursive: true, mode: 0o700 }); fs.renameSync(tmp, obj); }
-        files.push([f.rel, f.size, f.mtime, hash, f.mode]);
+        files.push([f.rel, f.size, f.mtime, hash, f.mode, f.ctime]);
       } catch (e) {
         try { fs.unlinkSync(tmp); } catch (_) { /* not made */ }
         if (e && e.code === 'ENOSPC') { this.sweep(); throw e; }
         missed.push(f.rel);                                     // locked, or gone while we looked: it is said, not hidden
       }
     }
-    const p = { v: 1, id: crypto.randomBytes(8).toString('hex'), folder: root, at: this.now(), why, bytes: s.bytes, missed: missed.slice(0, 500), nMissed: missed.length, files };
+    const p = { v: 1, id: crypto.randomBytes(8).toString('hex'), folder: root, at: this.now(), seen: s.at, why, bytes: s.bytes, missed: missed.slice(0, 500), nMissed: missed.length, files };
     const tmp = this.pointFile(p.id) + '.tmp';
     fs.writeFileSync(tmp, JSON.stringify(p), { mode: 0o600 });
     fs.renameSync(tmp, this.pointFile(p.id));
@@ -183,12 +192,13 @@ class RestorePoints {
     const now = new Map(s.files.map((f) => [key(f.rel), f]));
     const changed = [];
     const gone = [];
-    for (const [rel, size, mtime, hash] of p.files) {
+    for (const was of p.files) {
+      const [rel, size, , hash] = was;
       const f = now.get(key(rel));
       now.delete(key(rel));
       if (!f) { if (!s.big.includes(rel)) gone.push(rel); else changed.push(rel); continue; }
       if (f.size !== size) { changed.push(rel); continue; }
-      if (f.mtime === mtime) continue;
+      if (this.untouched(f, was, p.seen)) continue;
       try { if (await this.hashOf(f.full) !== hash) changed.push(rel); } catch (_) { changed.push(rel); }
     }
     return { ok: true, id, folder: p.folder, at: p.at, changed, gone, added: [...now.values()].map((f) => f.rel), missed: p.missed || [] };
