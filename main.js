@@ -16,6 +16,7 @@ const graphics = require('./core/graphics');
 const schedule = require('./core/schedule');
 const trayMenu = require('./core/traymenu');
 const report = require('./core/report');
+const selfcheck = require('./core/selfcheck');
 const { checkText } = require('./core/textscan');
 const { Notifier } = require('./core/notifier');
 const errlog = require('./core/errlog');
@@ -33,6 +34,7 @@ let engine = null;
 let store = null;
 let quitting = false;
 let apiServer = null;
+let checking = null;
 let agentAccess = null;
 let uiLang = 'en';
 let trayPaused = null;
@@ -617,6 +619,11 @@ function wireIpc() {
   h('openMain', (view) => { showWindow(typeof view === 'string' ? view : undefined); return true; });
   h('closeMini', () => { if (mini) mini.hide(); return true; });
   h('verifyLog', () => store.verify());
+  h('tryStep', (command) => engine.tryStep(command));
+  h('selfCheck', () => {
+    if (!checking) checking = selfcheck.run(engine, { port: apiServer && apiServer.listening ? apiServer.address().port : 0 }).finally(() => { checking = null; });
+    return checking;                                   // one at a time: a second press waits for the first
+  });
   // Restore points. A folder is one that AgathOS offered, or one that a person picks in the window of the system.
   h('passport', (id) => engine.passport(String(id)));
   h('restoreList', () => engine.restoreList());

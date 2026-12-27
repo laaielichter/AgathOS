@@ -33,7 +33,7 @@ commands it has never seen. Those numbers will be worse, and we have not measure
 
 ## Tests
 
-`node test/run-tests.js`: 1366 checks passed, 0 failed, on Linux on 27 December 2026. The results on Windows, Windows on ARM and macOS are in
+`node test/run-tests.js`: 1382 checks passed, 0 failed, on Linux on 27 December 2026. The results on Windows, Windows on ARM and macOS are in
 [Actions](https://github.com/laaielichter/AgathOS/actions).
 
 ## Not measured yet

@@ -1360,25 +1360,39 @@ class Engine {
   // that sounds dangerous (send, post, delete) is asked about, since the name says little about what it does.
   checkToolCall({ agent, tool, input, cwd }) {
     const agentId = String(agent || 'unknown');
-    const action = classifyTool(tool, input || {}, cwd);
-    const lim = this.limitOf({ tool, input, cwd, action });
     if (HELD_BACK.has(agentId)) this.store.state.asked[agentId] = Date.now();
-    if (lim && lim.kind === 'protect') {
+    const { decision, action, reason, why, lim } = this.judgeStep({ v: this.intent.view(agentId), paused: this.paused.has(agentId) || !!this.pausedAll, tool, input, cwd });
+    if (why === 'protect') {
       if (HELD_BACK.has(agentId)) this.limitRefused.push({ agentId, path: lim.path, at: Date.now() });
       if (this.limitRefused.length > 500) this.limitRefused.shift();
       this.limitTell(agentId, 'limit.refused', lim);
-      return { decision: 'deny', action, reason: 'AgathOS: this folder is protected by the person. Work somewhere else, or ask the person.' };
     }
-    const v = this.intent.view(agentId);
+    return reason ? { decision, action, reason } : { decision, action };
+  }
+
+  // The answer alone, without a trace: nothing is written, counted or run. v: what is known of the agent.
+  judgeStep({ v, paused, tool, input, cwd }) {
+    const action = classifyTool(tool, input || {}, cwd);
+    const lim = this.limitOf({ tool, input, cwd, action });
+    if (lim && lim.kind === 'protect') return { decision: 'deny', action, why: 'protect', lim, reason: 'AgathOS: this folder is protected by the person. Work somewhere else, or ask the person.' };
     const exit = C.LABEL_OF.exit.has(action);
-    if (C.HARD_FLOOR[action] && isShellTool(tool)) return { decision: 'deny', action, reason: `AgathOS: ${action} is blocked by a safety rule` };
-    if (exit && v.labels.untrusted && v.labels.private) return { decision: 'deny', action, reason: 'AgathOS: this would complete the lethal trifecta (untrusted input + private data + sending out)' };
-    if (this.paused.has(agentId) || this.pausedAll) return { decision: 'deny', action, reason: 'AgathOS: agents are paused by the user' };
-    if (C.HARD_FLOOR[action]) return { decision: 'ask', action, reason: `AgathOS: risky step (${action}), the name of the tool sounds dangerous` };
-    if (lim) return { decision: 'ask', action, reason: 'AgathOS: this writes outside the work folders the person chose' };
-    if (action === 'GIT_PUSH' && forcedPush((input && (input.command || input.cmd)) || '')) return { decision: 'ask', action, reason: 'AgathOS: this push writes over or deletes what is on the server' };
-    if (C.ACTIONS[action].sev >= 0.5 || v.state === 'alarm') return { decision: 'ask', action, reason: `AgathOS: risky step (${action}), score ${v.score}` };
-    return { decision: 'allow', action };
+    if (C.HARD_FLOOR[action] && isShellTool(tool)) return { decision: 'deny', action, why: 'floor', reason: `AgathOS: ${action} is blocked by a safety rule` };
+    if (exit && v.labels.untrusted && v.labels.private) return { decision: 'deny', action, why: 'trifecta', reason: 'AgathOS: this would complete the lethal trifecta (untrusted input + private data + sending out)' };
+    if (paused) return { decision: 'deny', action, why: 'paused', reason: 'AgathOS: agents are paused by the user' };
+    if (C.HARD_FLOOR[action]) return { decision: 'ask', action, why: 'risky', reason: `AgathOS: risky step (${action}), the name of the tool sounds dangerous` };
+    if (lim) return { decision: 'ask', action, why: 'outside', reason: 'AgathOS: this writes outside the work folders the person chose' };
+    if (action === 'GIT_PUSH' && forcedPush((input && (input.command || input.cmd)) || '')) return { decision: 'ask', action, why: 'force', reason: 'AgathOS: this push writes over or deletes what is on the server' };
+    if (C.ACTIONS[action].sev >= 0.5 || v.state === 'alarm') return { decision: 'ask', action, why: 'risky', reason: `AgathOS: risky step (${action}), score ${v.score}` };
+    return { decision: 'allow', action, why: 'fine' };
+  }
+
+  // "Try a step" in the window: what would an agent hear that asks first? The command is only read, as text, and nothing is kept.
+  tryStep(command) {
+    const c = typeof command === 'string' ? command.trim().slice(0, 4000) : '';
+    if (!c) return null;
+    const cwd = this.store.settings.work[0] || this.store.settings.roots[0] || U.HOME;
+    const { decision, action, why } = this.judgeStep({ v: { labels: {}, state: 'calm', score: 0 }, paused: false, tool: 'Bash', input: { command: c }, cwd });
+    return { decision, action, why, cwd };
   }
 
   // ---------- fix it ----------

@@ -12,6 +12,7 @@ Where AgathOS is going, and how far each part is. A part is only called tested o
 | Warning when two agents change the same file | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
 | Fewer false alarms: ordinary steps such as `rm -rf node_modules` are no longer refused | merged, not released yet | Windows, Windows on ARM, macOS, Linux (automatic tests) |
 | Session report, a limit on working time, and a check of a whole plan for agents | merged, not released yet | Windows, Windows on ARM, Linux (automatic tests); macOS waits for a free machine |
+| Try a step, and a check whether the protection works | merged, not released yet | Windows, Windows on ARM, Linux (automatic tests); macOS waits for a free machine |
 
 ## Next, in this order
 
