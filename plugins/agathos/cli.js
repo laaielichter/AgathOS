@@ -22,6 +22,7 @@ const HELP = `AgathOS ${VERSION} - checks for AI programs
   agathos check-text [FILE|-]        is this text safe to read? (a file, or text on stdin)
   agathos check-file PATH            is this file safe to read?
   agathos check-action TOOL [JSON]   may I do this step?   agathos check-action Bash '{"command":"ls"}'
+  agathos check-action "COMMAND"     the same for a command as you type it, with a space in it
   agathos status                     the state of this PC          (needs a running AgathOS and a key)
   agathos agents                     the agents on this PC         (same)
   agathos findings [N]               what is not calm, worst first (same)
@@ -127,6 +128,9 @@ async function main(argv) {
     // an empty command would be checked instead, and the answer would be a wrong `allow`.
     let input = {};
     const given = args[2] !== undefined;
+    // A whole command where the name of the tool belongs, as people type it: check-action "rm -rf build". No tool has a space in the name it
+    // is given here without an input, and read as a name the command itself would not be looked at.
+    if (!given && /\S\s+\S/.test(args[1] || '')) { input = { command: args[1] }; args[1] = 'Bash'; }
     try { if (given) input = JSON.parse(args[2]); } catch (_) { r = { ok: false, error: 'json', message: 'The input must be JSON.' }; }
     if (!r && !args[1]) r = { ok: false, error: 'tool', message: 'Give the name of the tool.' };
     if (!r && (!input || typeof input !== 'object' || Array.isArray(input))) r = { ok: false, error: 'json', message: `The input must be a JSON object, for example '{"command":"ls"}'.` };

