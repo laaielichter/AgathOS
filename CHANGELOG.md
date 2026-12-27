@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.15.0
+
+**Look back, limit, undo.** Until now AgathOS watched and warned. Now you can also see afterwards what an agent did, say beforehand where it may
+work, and put a folder back.
+
+- **Flight recorder:** each session of an agent to look back at, with the task, the steps, the files, the tests and the warnings. The agent's own log stands next to what AgathOS saw on the disk. *Save report* makes one page of it.
+- **Work limits:** protected folders, work folders and a limit on working time. The page says for each agent whether a step is refused beforehand or only reported afterwards.
+- **Restore points:** a copy of a project folder, to put back one file or all of it. For any agent, with or without Git.
+- **Passport and privacy for each agent**, and with every line how AgathOS knows it.
+- **The stop button checks whether it worked** and says how many programs are still running or still frozen.
+- **Try a step, and a check whether the protection works**, at the bottom of the Work limits page.
+- **Two agents, one file:** a warning when two sessions change the same file within a quarter of an hour.
+- **Fewer false alarms:** ordinary steps such as `rm -rf node_modules` are no longer refused. A forced push is now asked about.
+- **For AI programs:** `agathos_check_plan` judges a whole plan at once. An agent that was refused and goes on anyway is reported.
+- **Text hidden with HTML or CSS is found** by `check-text` and `check-file`. Thanks to @17302513901yh-lang! (#60, #102)
+- **An outdated agent is explained in plain words.** Thanks to @Beehtrix! (#21, #105)
+- **Safer inside:** the window only gets an answer when the question really comes from AgathOS itself (#103).
+- **New pages:** [PRIVACY.md](PRIVACY.md), [COMPETITION.md](COMPETITION.md), [BENCHMARKS.md](BENCHMARKS.md), [what works with which agent](docs/compatibility.md) and [115 problems people have with agents](docs/user-problems.md).
+
+Good to know: nobody has clicked through the new pages by hand on Windows or a Mac yet. The automatic tests run there. See something odd? Please open an issue.
+
 ## 0.14.1
 
 - **`ask` says which line a finding is on.** Thanks to @17302513901yh-lang! (#25, #94)
