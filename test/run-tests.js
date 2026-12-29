@@ -2594,6 +2594,7 @@ const themeTests = () => {
   await require('./restore-tests')({ ok, tmp });
   await require('./passport-tests')({ ok, tmp });
   calmTests();
+  await require('./commands-tests')({ ok, tmp, eng });
   await require('./plugin-tests')({ ok, tmp, eng });
   await require('./native-tests')({ ok });
   await require('./live-os')({ ok, say: console.log });

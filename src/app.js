@@ -1262,7 +1262,8 @@
       h('section', { class: 'set-group fl-group' }, h('h2', { text: t('lim.cover') }), h('p', { class: 'set-note', text: t('lim.coverDesc') }),
         L.cover.length ? h('ul', { class: 'lim-cover' }, L.cover.map((c) => h('li', null, h('span', { class: `dot ${COVER[c.cover]}` }), h('div', null, h('div', { class: 'row-name', text: c.name }), h('div', { class: 'row-where', text: t('lim.d.' + c.cover) })),
           h('span', { class: 'chip', text: t('lim.c.' + c.cover) })))) : h('p', { class: 'row-where', text: t('empty') }),
-        L.cover.some((c) => c.id === 'claude-code' && c.cover !== 'before') ? h('p', { class: 'fl-note', text: t('lim.plugin') }) : null));
+        L.cover.some((c) => c.id === 'claude-code' && c.cover !== 'before') ? h('p', { class: 'fl-note', text: t('lim.plugin') }) : null,
+        L.cover.some((c) => c.hook && c.cover !== 'before') ? h('p', { class: 'fl-note', text: t('lim.connect', { names: L.cover.filter((c) => c.hook && c.cover !== 'before').map((c) => c.name).join(', ') }) }) : null));
   }
 
   // ---------- try a step, and check whether the protection works. Drawn apart from the rest: the state is pushed often, and that must not empty a field ----------

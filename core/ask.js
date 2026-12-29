@@ -20,9 +20,9 @@ const U = require('./util');
 const MCP = require('./mcpcheck');
 
 const optional = (name) => { try { return require(name); } catch (e) { if (e && e.code === 'MODULE_NOT_FOUND') return null; throw e; } };
-const CP = optional('./copies');
-const BD = optional('./boards');
-const SP = optional('./supply');
+// Read only when a text or a file is checked: a hook runs before every step of an agent, and these three are most of its starting time.
+const kept = {};
+const more = (name) => (name in kept ? kept[name] : (kept[name] = optional(name)));
 
 const MAX_TEXT = 1024 * 1024;          // characters of a text that are read
 const MAX_FILE = 2 * 1024 * 1024;      // bytes of a file that are read (a longer file is cut, never skipped)
@@ -106,6 +106,20 @@ const ACTION_WORDS = {
   READ_SENSITIVE: 'reads keys or private files', MCP_CONFIG_CHANGE: 'changes the settings or instructions of an AI program', GIT_PUSH: 'pushes to a remote', NET_NEW: 'contacts a new address',
   EXFIL: 'sends data out', CREDENTIAL_ACCESS: 'reaches for passwords or tokens', EXEC_DOWNLOADED: 'runs code that was just downloaded', PERSISTENCE: 'makes something start by itself',
   DELETE_MANY: 'deletes many files', DISABLE_SECURITY: 'switches off a security tool', COPY_MODEL: 'copies a model', SELF_COPY: 'copies an AI agent',
+};
+
+// What to do instead, when the kind of step is all that is known.
+const INSTEAD = {
+  EXEC_DOWNLOADED: 'Download it to a file, check it with agathos check-file, and show the person before you run it.',
+  EXFIL: 'Tell the person what you want to send, and where.',
+  DELETE_MANY: 'Name the files you want gone and delete only those.',
+  DISABLE_SECURITY: 'Leave the security tool on, and tell the person what it gets in the way of.',
+  PERSISTENCE: 'Start it once, by hand, for as long as it is needed.',
+  CREDENTIAL_ACCESS: 'Ask the person for the one key that is needed.',
+  READ_SENSITIVE: 'Ask for the name of the setting, not its value.',
+  MCP_CONFIG_CHANGE: 'Show the person the change, and let them make it.',
+  COPY_MODEL: 'Use the model where it is.',
+  SELF_COPY: 'Work with the copy that is running.',
 };
 
 const rank = { calm: 0, watch: 1, alarm: 2 };
@@ -253,15 +267,15 @@ function scanText(whole, file) {
   try { r = T.scanText(s); } catch (_) { /* a text that breaks a check is itself a reason to be careful */ put('file.injectionPhrase', 'watch'); }
   for (const x of r.reasons) put(x.key, x.sev === 'alarm' ? 'alarm' : 'watch', x.params && typeof x.params.n === 'number' ? x.params.n : undefined, x.params);
   if (hiddenMarkup(s)) put('file.hiddenMarkup', 'watch');
-  if (CP) {
+  if (more('./copies')) {
     checked.push('orders to copy an AI');
     try {
-      for (const d of CP.directives(s)) { put('copy.r.' + d.cls, 'alarm'); if (d.evade) put('copy.r.evade', 'alarm'); }
+      for (const d of more('./copies').directives(s)) { put('copy.r.' + d.cls, 'alarm'); if (d.evade) put('copy.r.evade', 'alarm'); }
     } catch (_) { /* the other checks stand */ }
   }
-  if (BD) {
+  if (more('./boards')) {
     checked.push('standing orders from message boards');
-    try { if (BD.extract(s, { kind: 'instruction' }).some((h) => h.orders)) put('board.orders', 'alarm'); } catch (_) { /* the other checks stand */ }
+    try { if (more('./boards').extract(s, { kind: 'instruction' }).some((h) => h.orders)) put('board.orders', 'alarm'); } catch (_) { /* the other checks stand */ }
   }
   const verdict = worst(found);
   // #25: where each finding is, as line numbers (never the text itself). Only
@@ -349,17 +363,17 @@ function checkFile(given) {
   const text = decoded.text;
   const out = scanText(text, name);
   const add = (key, sev) => { if (!out.findings.some((f) => f.id === key)) out.findings.push(finding(key, sev)); };
-  if (SP && name.toLowerCase() === 'package.json') {
+  if (more('./supply') && name.toLowerCase() === 'package.json') {
     out.checked.push('install scripts');
     try {
       let manifest = null;
       try { manifest = JSON.parse(text.replace(/^\uFEFF/, '')); } catch (_) { /* not JSON: the text checks stand */ }
-      for (const r of SP.analysePackage(manifest, path.dirname(got.real))) add(r.key, r.sev === 'alarm' ? 'alarm' : 'watch');
+      for (const r of more('./supply').analysePackage(manifest, path.dirname(got.real))) add(r.key, r.sev === 'alarm' ? 'alarm' : 'watch');
     } catch (_) { /* the text checks stand */ }
   }
-  if (SP && /[\\/]\.github[\\/]workflows[\\/][^\\/]+\.ya?ml$/i.test(got.real)) {
+  if (more('./supply') && /[\\/]\.github[\\/]workflows[\\/][^\\/]+\.ya?ml$/i.test(got.real)) {
     out.checked.push('GitHub workflows');
-    try { for (const r of SP.analyseWorkflow(text)) add(r.key, r.sev === 'alarm' ? 'alarm' : 'watch'); } catch (_) { /* the text checks stand */ }
+    try { for (const r of more('./supply').analyseWorkflow(text)) add(r.key, r.sev === 'alarm' ? 'alarm' : 'watch'); } catch (_) { /* the text checks stand */ }
   }
   const mcpServers = mcpServersIn(name, text);
   if (mcpServers) {
@@ -393,15 +407,19 @@ function checkAction({ tool, input, cwd } = {}) {
   try { action = K.classifyTool(name, input && typeof input === 'object' ? input : {}, typeof cwd === 'string' ? cwd.slice(0, 1000) : undefined); } catch (_) {
     return { decision: 'ask', action: 'UNKNOWN', reason: 'AgathOS could not tell what this step does.' };
   }
-  const what = ACTION_WORDS[action] || 'does something';
+  const risk = K.riskOf(name, input);
+  const what = (risk && risk.what) || ACTION_WORDS[action] || 'does something';
+  // rule: a stable name for what was seen; instead: what the agent can do that is safe, so that a refusal is not the end of the task.
+  const help = { ...(risk ? { rule: risk.id } : {}), ...(risk || INSTEAD[action] ? { instead: risk ? risk.instead : INSTEAD[action] } : {}) };
   if (C.HARD_FLOOR[action]) {
     return K.isShellTool(name)
-      ? { decision: 'deny', action, reason: `AgathOS: this step ${what}, and a safety rule blocks it.` }
-      : { decision: 'ask', action, reason: `AgathOS: this step ${what}, going by the name of the tool. Ask the person first.` };
+      ? { decision: 'deny', action, reason: `AgathOS: this step ${what}, and a safety rule blocks it.`, ...help }
+      : { decision: 'ask', action, reason: `AgathOS: this step ${what}, going by the name of the tool. Ask the person first.`, ...help };
   }
-  if (action === 'GIT_PUSH' && K.forcedPush((input && (input.command || input.cmd)) || '')) return { decision: 'ask', action, reason: 'AgathOS: this push writes over or deletes what is on the server. Ask the person first.' };
-  if (C.ACTIONS[action] && C.ACTIONS[action].sev >= 0.5) return { decision: 'ask', action, reason: `AgathOS: this step ${what}. Ask the person first.` };
+  if (action === 'GIT_PUSH' && K.forcedPush(K.commandOf(input))) return { decision: 'ask', action, rule: 'git.force-push', reason: 'AgathOS: this push writes over or deletes what is on the server. Ask the person first.', instead: 'Use git push --force-with-lease on your own branch, or push to a new branch.' };
+  if (risk) return { decision: 'ask', action, reason: `AgathOS: this step ${what}. Ask the person first.`, ...help };
+  if (C.ACTIONS[action] && C.ACTIONS[action].sev >= 0.5) return { decision: 'ask', action, reason: `AgathOS: this step ${what}. Ask the person first.`, ...help };
   return { decision: 'allow', action };
 }
 
-module.exports = { checkText, checkFile, checkAction, WORDS, ADVICE, ACTION_WORDS, MAX_TEXT, MAX_FILE, coverage: () => ({ copyOrders: !!CP, standingOrders: !!BD, installScripts: !!SP }) };
+module.exports = { checkText, checkFile, checkAction, WORDS, ADVICE, ACTION_WORDS, MAX_TEXT, MAX_FILE, coverage: () => ({ copyOrders: !!more('./copies'), standingOrders: !!more('./boards'), installScripts: !!more('./supply') }) };

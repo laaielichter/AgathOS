@@ -17,6 +17,7 @@ anything: that stays with the person, in the AgathOS window.
   install, a GitHub workflow.
 - `agathos_check_action`: before a step that could do harm: running a script that was just downloaded, deleting,
   installing, sending data out, changing settings or instructions. On `deny` do not do it. On `ask` ask the person first.
+  When the answer has `instead`, that is a safer way to the same goal: use it if it fits the task.
 - `agathos_findings`, `agathos_status`, `agathos_agents`: when the person asks what is wrong on this PC. These need
   the AgathOS app and a key.
 - `agathos_report`: when you saw something worrying. At most six an hour. Put no keys or passwords in it.

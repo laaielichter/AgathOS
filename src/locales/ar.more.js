@@ -761,6 +761,7 @@
     "lim.d.after": "يرى AgathOS خطواته بعد لحظات. يستطيع التحذير والتجميد لا المنع.",
     "lim.d.none": "يعمل داخل برنامج آخر أو على حاسوب آخر. لا يرى AgathOS خطواته.",
     "lim.plugin": "يمكن رفض Claude Code مسبقًا: ثبّت إضافة AgathOS وأعطها مفتاحًا (الإعدادات، وصول الوكلاء).",
+    "lim.connect": "يمكن أيضًا رفض {names} مسبقًا: نفّذ npm install -g agathos-os ثم agathos connect.",
     "limit.write": "أراد {agent} تغيير شيء في المجلد المحمي {dir}",
     "limit.read": "أراد {agent} النظر في المجلد المحمي {dir}",
     "limit.outside": "أراد {agent} الكتابة خارج مجلدات عملك: {dir}",

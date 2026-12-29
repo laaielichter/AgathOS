@@ -41,10 +41,10 @@ finding: that is for you, in the AgathOS window. Do not give an AI program the o
 |---|---|
 | `agathos_check_text` | Is this text safe to read? Hidden characters, orders to ignore rules, orders to copy an AI, standing orders from message boards, keys |
 | `agathos_check_file` | The same for a file, plus install scripts in `package.json` and GitHub workflows |
-| `agathos_check_action` | May I do this step? `allow`, `ask` or `deny` |
+| `agathos_check_action` | May I do this step? `allow`, `ask` or `deny`, and what to do instead when there is a safer way |
 | `agathos_status`, `agathos_findings`, `agathos_agents` | What AgathOS sees on this PC (needs the app and a key) |
 | `agathos_report` | Tell you about a worry; shows up in the AgathOS window. At most six an hour |
-| Hook before a tool | Makes Claude Code ask you, or refuse a step: a command that downloads and runs code, a tool that sends data out, reading keys, changing instructions |
+| Hook before a tool | Makes Claude Code ask you, or refuse a step: a command that downloads and runs code, throws away work or wipes data, a tool that sends data out, reading keys, changing instructions |
 | Hook after a tool | When a tool brought in hidden characters or an order to ignore rules or copy an AI, tells Claude Code (in words of AgathOS, never repeating the text) to treat it as data |
 | Skill `agathos` | When to use which tool, and the rules for the answers |
 

@@ -761,6 +761,7 @@
     "lim.d.after": "AgathOS는 조금 뒤에 단계를 봅니다. 경고하고 동결할 수는 있지만 막지는 못합니다.",
     "lim.d.none": "다른 프로그램 안이나 다른 컴퓨터에서 작동합니다. AgathOS는 단계를 보지 못합니다.",
     "lim.plugin": "Claude Code는 미리 거부할 수 있습니다. AgathOS 플러그인을 설치하고 키를 주세요(설정, 에이전트 접근).",
+    "lim.connect": "{names}도 미리 거부할 수 있습니다. npm install -g agathos-os를 실행한 다음 agathos connect를 실행하세요.",
     "limit.write": "{agent}이(가) 보호 폴더 {dir}에서 무언가를 바꾸려 했습니다",
     "limit.read": "{agent}이(가) 보호 폴더 {dir} 안을 보려 했습니다",
     "limit.outside": "{agent}이(가) 작업 폴더 밖에 쓰려 했습니다: {dir}",

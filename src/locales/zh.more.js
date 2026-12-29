@@ -761,6 +761,7 @@
     "lim.d.after": "AgathOS 稍后才看到它的步骤。可以警告和冻结，但不能阻止。",
     "lim.d.none": "它在另一个程序内或另一台电脑上工作。AgathOS 看不到它的步骤。",
     "lim.plugin": "可以事先拒绝 Claude Code：安装 AgathOS 插件并给它一个密钥（设置，智能体访问）。",
+    "lim.connect": "也可以事先拒绝 {names}：先运行 npm install -g agathos-os，再运行 agathos connect。",
     "limit.write": "{agent} 试图更改受保护文件夹 {dir} 中的内容",
     "limit.read": "{agent} 试图查看受保护文件夹 {dir}",
     "limit.outside": "{agent} 试图在你的工作文件夹之外写入：{dir}",

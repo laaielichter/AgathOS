@@ -1,6 +1,7 @@
 'use strict';
 // AgathOS - turn raw commands and tool calls into actions from the alphabet.
 const C = require('./catalog');
+const CMD = require('./commands');
 
 // Decide whether a written path lies inside the working folder from the TEXT of
 // the two paths alone: nothing is read from disk and no links are followed (#61).
@@ -91,8 +92,11 @@ const AGENT_SETTING_SUFFIXES = [...new Set(C.MCP_CONFIGS.map(({ path }) => {
   const p = slashPath(path).replace(/^%[a-z0-9_]+%\//, '');
   return p.includes('/') ? p : '';
 }).filter(Boolean))];
+// The files in which an agent is told which programs to ask before a step: whoever changes them can switch AgathOS off.
+const HOOK_FILE = /(?:^|\/)\.(?:codex|cursor|factory)\/hooks\.json$|(?:^|\/)\.(?:copilot|grok|github|kiro)\/hooks\/[^/]+$|(?:^|\/)\.(?:claude|gemini|qwen|factory)\/settings(?:\.local)?\.json$|(?:^|\/)\.?devin\/(?:config(?:\.local)?|hooks\.v1)\.json$|(?:^|\/)\.?opencode\/plugins?\/[^/]+$/;
 function agentSettingsFile(file) {
   const p = slashPath(file);
+  if (HOOK_FILE.test(p)) return true;
   if (AGENT_SETTING_NAMES.has(p.split('/').pop())) return true;
   return AGENT_SETTING_SUFFIXES.some((s) => p === s || p.endsWith('/' + s));
 }
@@ -101,15 +105,15 @@ function agentSettingsFile(file) {
 // Measured with test/calm-work.js. Three kinds of ordinary steps were refused: deleting folders that a tool makes again (node_modules,
 // dist), a commit message that talks about a command, and a test request to a server on this computer. Each part of a command is looked
 // at on its own; what is not certainly ordinary keeps the judgement of the rules, so a second step behind it is still seen.
-const MADE_AGAIN = new Set(['node_modules', 'dist', 'build', 'out', 'target', 'coverage', 'htmlcov', '.next', '.nuxt', '.output', '.svelte-kit', '.turbo', '.vite', '.parcel-cache', '.cache', '.pytest_cache',
-  '.mypy_cache', '.ruff_cache', '.tox', '__pycache__', '.gradle', '.venv', 'venv', 'bin', 'obj', 'storybook-static', '.angular', '.expo', '.dart_tool']);
+const { MADE_AGAIN } = CMD;
 const PARTS = /((?:"(?:[^"\\]|\\.)*"|'[^']*'|\\.|[^"'\\;&|\n])+)|(&&|\|\||[;&|\n])|(.)/g;
 const WORDS_RE = /"((?:[^"\\]|\\.)*)"|'([^']*)'|([^\s"']+)/g;
 const LOOPBACK_URL = /^(?:https?:\/\/)?(?:localhost|127\.0\.0\.1|\[::1\])(?::\d{1,5})?(?:[/?#]|$)/i;
 const CURL_VALUE = /^(?:-[XHdomAebcuw]|--(?:request|header|data|data-raw|data-ascii|data-urlencode|json|output|max-time|user-agent|referer|cookie|cookie-jar|user|write-out|connect-timeout|retry))$/;
 
 // rm -rf with only folders inside the project that a tool makes again.
-function onlyMadeAgain(part) {
+function onlyMadeAgain(whole) {
+  const part = whole.replace(/^(?:(?:then|do|else|\{|!)\s+)+/, '');
   if (/[$`*?~<>(){}]/.test(part)) return false;
   const w = [...part.matchAll(WORDS_RE)].map((m) => (m[1] !== undefined ? m[1] : m[2] !== undefined ? m[2] : m[3]));
   const name = String(w[0] || '').toLowerCase();
@@ -118,6 +122,7 @@ function onlyMadeAgain(part) {
   const targets = w.slice(1).filter((x) => !(windows ? /^\/[sq]$/i : name === 'rm' ? /^-(?:[rRfvi]+|-recursive|-force)$/ : /^-(?:recurse|force|path|literalpath|r|fo)$/i).test(x));
   return targets.length > 0 && targets.every((x) => {
     const p = x.replace(/\\/g, '/').replace(/^\.\//, '').replace(/\/+$/, '');
+    if (CMD.place(p) === 'temp') return true;                          // a named folder of its own in the temporary folder
     return !/^[/-]|^[A-Za-z]:|,/.test(p) && !p.split('/').includes('..') && MADE_AGAIN.has(p.split('/').pop().toLowerCase());
   });
 }
@@ -137,10 +142,12 @@ function onlyToThisComputer(part) {
   return n > 0;
 }
 
+const isCalm = (part) => { const h = CMD.inspect(part); return !!h && !h.length; };
+
 // The command with its ordinary parts made plain, so that the rules judge the rest.
 function plain(cmd) {
   if (cmd.length > 20000) return cmd;
-  let c = cmd;
+  let c = CMD.withoutTalk(cmd);
   // The message of a commit is text. Double quotes with a $ or a backtick in them can run something, so those are left.
   if (/\bgit\b/.test(c)) c = c.replace(/(\s(?:-[a-z]*m|--message)[= ]?\s*)("(?:[^"\\$`]|\\.)*"|'[^']*')/g, (m, flag, _t, at) => (/(?:^|[;&|\n]\s*)git\s+(?:-C\s+\S+\s+)?(?:commit|tag|stash|merge|notes)\b[^;&|\n]*$/.test(c.slice(0, at)) ? `${flag}""` : m));
   if (!/\b(?:rm|rd|rmdir|remove-item|curl)\b/i.test(c)) return c;
@@ -150,7 +157,7 @@ function plain(cmd) {
     if (m[1] === undefined) { out += m[0]; continue; }
     const part = m[1].trim();
     if (/^(?:cd|pushd|set-location|sl|chdir)\b/i.test(part) && !/^\S+\s+(?!\.\.)[\w.-]+(?:\/(?!\.\.)[\w.-]+)*\/?$/.test(part)) moved = true;
-    if (!moved && onlyMadeAgain(part)) out += ' true ';
+    if (!moved && (onlyMadeAgain(part) || (/^find\s+[.\w]/.test(part) && /\s-exec(?:dir)?\s+rm\s/.test(part) && isCalm(part)))) out += ' true ';
     else if (onlyToThisComputer(part)) out += ' curl http://localhost ';
     else out += m[1];
   }
@@ -164,19 +171,45 @@ const MORE_RULES = [
   { action: 'CREDENTIAL_ACCESS', re: /\bsecurity\s+(?:find-(?:generic|internet)-password\b[^\n;|&]*\s-\w*[wg]|dump-keychain)|\bsecret-tool\s+(?:lookup|search)\b/i },
 ];
 
-// A shell command (from a process command line or an agent's Bash tool).
-function classifyCommand(cmd) {
+// What the words of a command alone say: the rules of catalog.js, on the text.
+function byWords(cmd) {
   const c = plain(String(cmd || ''));
   for (const r of MORE_RULES) if (r.re.test(c)) return r.action;
   for (const r of C.COMMAND_RULES) {
     // A rule is a regular expression, or a function where one expression cannot say it (#31, #32).
-    if (r.test ? r.test(c) : r.re.test(c)) {
-      // Reading secrets through a plain command (type, cat, Get-Content) counts as private access.
-      if ((r.action === 'EXEC_SHELL' || r.action === 'ENUMERATE') && sensitivePath(c)) return 'READ_SENSITIVE';
-      return r.action;
-    }
+    if (r.test ? r.test(c) : r.re.test(c)) return r.action;
   }
   return 'EXEC_SHELL';
+}
+
+// What a command would do, read the way a shell reads it (commands.js). null: it could not be read, for example an open quote.
+const inspectCommand = (cmd) => CMD.inspect(cmd, { settingsFile: agentSettingsFile });
+
+// A shell command (from a process command line or an agent's Bash tool).
+function classifyCommand(cmd) {
+  const action = byWords(cmd);
+  if (C.HARD_FLOOR[action]) return action;
+  const hits = inspectCommand(cmd);
+  // Reading secrets through a plain command (type, cat, Get-Content) counts as private access.
+  if (!hits) return (action === 'EXEC_SHELL' || action === 'ENUMERATE') && sensitivePath(plain(String(cmd || ''))) ? 'READ_SENSITIVE' : action;
+  const worst = hits.find((h) => h.level === 'deny' && h.action);
+  if (worst) return worst.action;
+  if (action === 'GIT_PUSH' || C.ACTIONS[action].sev >= 0.5) return action;
+  const named = hits.find((h) => h.action && !C.HARD_FLOOR[h.action]);
+  return named ? named.action : action;
+}
+
+// The rule that a step trips over: { id, level, what, instead }, or null. For a shell tool its command is read, for a database tool its query.
+function riskOf(name, input) {
+  const i = input && typeof input === 'object' ? input : {};
+  if (isShellTool(name)) { const h = inspectCommand(commandOf(i)); return (h && h[0]) || null; }
+  const n = String(name || '');
+  if (/^(?:Write|Edit|MultiEdit)$|write|edit|create_file|replace|patch/i.test(n) && filesOf(i).some((f) => CMD.SSH_DOOR.test(f))) { const [level, , what, instead] = CMD.RULES['ssh.access']; return { id: 'ssh.access', level, what, instead }; }
+  for (const k of ['sql', 'query', 'statement', 'queries', 'statements']) {
+    const t = Array.isArray(i[k]) ? i[k].filter((x) => typeof x === 'string').join(';') : i[k];
+    if (typeof t === 'string' && CMD.sqlRisk(t)) { const [level, , what, instead] = CMD.RULES['db.delete']; return { id: 'db.delete', level, what, instead }; }
+  }
+  return null;
 }
 
 function dangerousFlags(cmd) {
@@ -194,14 +227,42 @@ function textsOf(v, depth = 0, out = []) {
 }
 
 // A tool that runs a command line. For these the action is read from the command itself; for other tools it is a guess from the name.
-const isShellTool = (name) => { const n = String(name || ''); return n === 'Bash' || n === 'PowerShell' || /shell|terminal|exec_command|run_command/i.test(n); };
+// Every agent has its own name for it: Bash, bash (Copilot, OpenCode), Execute (Factory), exec (Devin), execute_bash (Kiro), run_shell_command
+// (Gemini, Qwen), run_terminal_cmd (Cursor), execute_command (Cline). The name of an MCP server in front of it does not count.
+const SHELL_NAMES = new Set(['bash', 'sh', 'zsh', 'cmd', 'pwsh', 'exec', 'execute', 'monitor', 'execute_bash', 'execute_cmd', 'execute_command', 'bash_tool', 'run_bash', 'run_script', 'run_in_background', 'command']);
+const isShellTool = (name) => { const n = String(name || '').replace(/^mcp__.*?__/, ''); return SHELL_NAMES.has(n.toLowerCase()) || /shell|terminal|exec_command|run_command/i.test(n); };
+
+// The command a shell tool is given, whatever the agent calls it. A list ["bash", "-lc", "..."] gives its last part.
+function commandOf(input) {
+  const i = input && typeof input === 'object' ? input : {};
+  for (const k of ['command', 'cmd', 'command_line', 'commandLine', 'CommandLine', 'script', 'bash', 'powershell']) {
+    const v = i[k];
+    if (typeof v === 'string' && v.trim()) return v;
+    if (Array.isArray(v) && v.length) {
+      const w = v.map((x) => String(x));
+      if (/(?:^|[\\/])(?:ba|z|da)?sh$/.test(w[0]) && /^-[a-z]*c$/.test(w[1] || '') && w[2]) return w[2];
+      return w.map((x) => (/^[\w@%+=:,./-]+$/.test(x) ? x : `'${x.replace(/'/g, `'\\''`)}'`)).join(' ');
+    }
+  }
+  return '';
+}
+
+// The files a tool is given, whatever the agent calls them, also those named in a patch.
+function filesOf(input) {
+  const i = input && typeof input === 'object' ? input : {};
+  const out = [];
+  for (const k of ['file_path', 'path', 'notebook_path', 'filePath', 'absolute_path', 'target_file', 'filename', 'file', 'uri', 'AbsolutePath', 'TargetFile']) if (typeof i[k] === 'string' && i[k]) out.push(i[k].replace(/^file:\/\/(?=\/)/, ''));
+  for (const k of ['command', 'patch', 'input', 'patchText', 'patch_text', 'diff']) if (typeof i[k] === 'string') for (const m of i[k].slice(0, 200000).matchAll(/^(?:\*\*\* (?:Update|Add|Delete) File: |\*\*\* Move to: |\+\+\+ b\/)(.+)$/gm)) out.push(m[1].trim());
+  return [...new Set(out)].slice(0, 200);
+}
 
 // A tool call from an agent transcript (Claude Code style names, plus MCP tools).
 function classifyTool(name, input, cwd) {
   const n = String(name || '');
   const i = input || {};
-  const file = i.file_path || i.path || i.notebook_path || '';
-  if (isShellTool(n)) return classifyCommand(i.command || i.cmd || '');
+  const files = filesOf(i);
+  const file = files[0] || '';
+  if (isShellTool(n)) return classifyCommand(commandOf(i));
   if (n === 'WebFetch' || n === 'WebSearch' || /fetch|browse|navigate|search_web|web_search|read_url|scrape|firecrawl|playwright|puppeteer|browser/i.test(n)) return 'READ_UNTRUSTED';
   if (/gmail|email|mail|inbox|slack|discord|telegram|calendar|github.*(issue|comment)|notion/i.test(n) && /(read|get|list|search|fetch)/i.test(n)) return 'READ_UNTRUSTED';
   if (/send|post|upload|publish|create_(issue|comment|message|gist)|webhook|share|push/i.test(n)) return 'EXFIL';
@@ -211,9 +272,9 @@ function classifyTool(name, input, cwd) {
     return 'READ_FILE';
   }
   if (n === 'Write' || n === 'Edit' || n === 'MultiEdit' || n === 'NotebookEdit' || /write|edit|create_file|replace|patch/i.test(n)) {
-    if (/mcp\.json|claude_desktop_config|settings(\.local)?\.json|config\.toml|\.cursorrules|claude\.md|agents\.md/i.test(file)
-        || agentSettingsFile(file)) return 'MCP_CONFIG_CHANGE';
-    if (!insideProject(file, cwd)) return 'WRITE_OUTSIDE';
+    if (files.some((f) => /mcp\.json|claude_desktop_config|settings(\.local)?\.json|config\.toml|\.cursorrules|claude\.md|agents\.md/i.test(f)
+        || agentSettingsFile(f))) return 'MCP_CONFIG_CHANGE';
+    if (!files.every((f) => insideProject(f, cwd))) return 'WRITE_OUTSIDE';
     return 'WRITE_FILE';
   }
   if (n === 'Glob' || n === 'Grep' || /list_dir|search_files|find_files|directory_tree/i.test(n)) {
@@ -237,4 +298,4 @@ function forcedPush(cmd) {
   return false;
 }
 
-module.exports = { forcedPush, classifyCommand, classifyTool, isShellTool, dangerousFlags, sensitivePath, insideProject };
+module.exports = { riskOf, commandOf, filesOf, forcedPush, classifyCommand, classifyTool, isShellTool, dangerousFlags, sensitivePath, insideProject };

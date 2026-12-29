@@ -762,6 +762,7 @@
     "lim.d.after": "AgathOS ziet zijn stappen even later. Waarschuwen en bevriezen kan, voorkomen niet.",
     "lim.d.none": "Hij werkt binnen een ander programma of op een andere computer. AgathOS ziet zijn stappen niet.",
     "lim.plugin": "Claude Code kan vooraf worden geweigerd: installeer de AgathOS-plugin en geef hem een sleutel (Instellingen, Toegang voor agents).",
+    "lim.connect": "Ook {names} kan vooraf worden geweigerd: voer npm install -g agathos-os uit en daarna agathos connect.",
     "limit.write": "{agent} wilde iets wijzigen in de beschermde map {dir}",
     "limit.read": "{agent} wilde kijken in de beschermde map {dir}",
     "limit.outside": "{agent} wilde schrijven buiten je werkmappen: {dir}",

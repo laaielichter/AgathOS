@@ -21,7 +21,8 @@ const { ProcessWatch } = require('./processes');
 const { FileWatch } = require('./watchfs');
 const { Transcripts } = require('./transcripts');
 const { IntentEngine, thresholds } = require('./intent');
-const { classifyTool, isShellTool, forcedPush } = require('./classify');
+const { AGENTS: HOOKED } = require('./hook');
+const { classifyTool, isShellTool, forcedPush, commandOf, filesOf, riskOf } = require('./classify');
 const remedy = require('./remedy');
 const { DownloadGuard } = require('./dlguard');
 const { LanScanWatch } = require('./worm');
@@ -33,9 +34,10 @@ const { Limits, whole } = require('./limits');
 const passport = require('./passport');
 const { RestorePoints } = require('./restore');
 
-// Programs whose hook really holds a step back until AgathOS answered. Any other program that asks may still go on after a "no", so a step of
+// Programs with a hook (hook.js) that holds a step back until AgathOS answered. Any other program that asks may still go on after a "no", so a step of
 // it that is seen later is reported all the same.
 const HELD_BACK = new Set(['claude-code']);
+const CAN_HOOK = new Set(Object.entries(HOOKED).map(([k, a]) => a.id || k));      // these too, when the question comes from their hook
 const WATCHERS = ['gate', 'files', 'net', 'keys', 'traps', 'proc'];
 const RANK = { calm: 0, watch: 1, alarm: 2 };
 const worst = (list) => list.reduce((a, b) => (RANK[b] > RANK[a] ? b : a), 'calm');
@@ -752,8 +754,8 @@ class Engine {
   limitOf({ tool, input, files, cwd, action }) {
     if (!this.limits.on()) return null;
     const i = input && typeof input === 'object' ? input : {};
-    const command = Array.isArray(i.command) ? i.command.join(' ') : i.command || i.cmd || '';
-    const names = files && files.length ? files : [i.file_path, i.notebook_path, i.path, ...(Array.isArray(i.paths) ? i.paths.slice(0, 50) : []), i.source, i.destination].filter((x) => typeof x === 'string' && x);
+    const names = files && files.length ? files : [...filesOf(i), ...(Array.isArray(i.paths) ? i.paths.slice(0, 50) : []), i.source, i.destination].filter((x) => typeof x === 'string' && x);
+    const command = commandOf(i);
     return this.limits.step({ shell: isShellTool(tool) || (!!command && !names.length), command, files: names, write: ['WRITE_FILE', 'WRITE_OUTSIDE', 'MCP_CONFIG_CHANGE', 'DELETE_MANY', 'SELF_COPY', 'COPY_MODEL'].includes(action), cwd });
   }
 
@@ -809,7 +811,7 @@ class Engine {
       const a = C.AGENTS.find((x) => x.id === id);
       if (!a || a.kind === 'server') continue;
       const at = this.store.state.asked[id] || 0;
-      out.push({ id, name: a.name, cover: at > week ? 'before' : a.root && !a.cloud ? 'after' : 'none', at });
+      out.push({ id, name: a.name, cover: at > week ? 'before' : a.root && !a.cloud ? 'after' : 'none', at, hook: CAN_HOOK.has(id) && !HELD_BACK.has(id) });
     }
     return out.sort((x, y) => x.name.localeCompare(y.name));
   }
@@ -1358,12 +1360,13 @@ class Engine {
 
   // May this step be done? allow, ask the person, or deny. A command that is dangerous in itself is refused; a tool that only has a name
   // that sounds dangerous (send, post, delete) is asked about, since the name says little about what it does.
-  checkToolCall({ agent, tool, input, cwd }) {
+  checkToolCall({ agent, tool, input, cwd, hook }) {
     const agentId = String(agent || 'unknown');
-    if (HELD_BACK.has(agentId)) this.store.state.asked[agentId] = Date.now();
+    const held = HELD_BACK.has(agentId) || (hook === true && CAN_HOOK.has(agentId));
+    if (held) this.store.state.asked[agentId] = Date.now();
     const { decision, action, reason, why, lim } = this.judgeStep({ v: this.intent.view(agentId), paused: this.paused.has(agentId) || !!this.pausedAll, tool, input, cwd });
     if (why === 'protect') {
-      if (HELD_BACK.has(agentId)) this.limitRefused.push({ agentId, path: lim.path, at: Date.now() });
+      if (held) this.limitRefused.push({ agentId, path: lim.path, at: Date.now() });
       if (this.limitRefused.length > 500) this.limitRefused.shift();
       this.limitTell(agentId, 'limit.refused', lim);
     }
@@ -1381,7 +1384,9 @@ class Engine {
     if (paused) return { decision: 'deny', action, why: 'paused', reason: 'AgathOS: agents are paused by the user' };
     if (C.HARD_FLOOR[action]) return { decision: 'ask', action, why: 'risky', reason: `AgathOS: risky step (${action}), the name of the tool sounds dangerous` };
     if (lim) return { decision: 'ask', action, why: 'outside', reason: 'AgathOS: this writes outside the work folders the person chose' };
-    if (action === 'GIT_PUSH' && forcedPush((input && (input.command || input.cmd)) || '')) return { decision: 'ask', action, why: 'force', reason: 'AgathOS: this push writes over or deletes what is on the server' };
+    if (action === 'GIT_PUSH' && forcedPush(commandOf(input))) return { decision: 'ask', action, why: 'force', reason: 'AgathOS: this push writes over or deletes what is on the server' };
+    const risk = riskOf(tool, input);
+    if (risk) return { decision: 'ask', action, why: 'risky', reason: `AgathOS: this step ${risk.what}` };
     if (C.ACTIONS[action].sev >= 0.5 || v.state === 'alarm') return { decision: 'ask', action, why: 'risky', reason: `AgathOS: risky step (${action}), score ${v.score}` };
     return { decision: 'allow', action, why: 'fine' };
   }

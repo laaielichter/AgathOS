@@ -1,12 +1,12 @@
 # 115 problems people have with local AI agents
 
-Collected on 27 December 2026 from public issue trackers, with a link to each. It shows what AgathOS does about it today, and what it does not.
+Collected on 27 December 2026, the answers brought up to date on 29 December 2026, from public issue trackers, with a link to each. It shows what AgathOS does about it today, and what it does not.
 
 | Does AgathOS help? | Problems |
 |---|---|
 | yes | 22 |
-| partly | 49 |
-| no | 44 |
+| partly | 50 |
+| no | 43 |
 
 How to read it:
 
@@ -43,15 +43,15 @@ How to read it:
 | Problem | Does AgathOS help? | With what |
 |---|---|---|
 | [The agent ignores the instruction file](https://github.com/anthropics/claude-code/issues/7777) | partly | work limits do not depend on what the agent remembers |
-| [Keys end up in version control against the rules](https://github.com/anthropics/claude-code/issues/2142) | partly | keys in files are found, the commit is not stopped |
+| [Keys end up in version control against the rules](https://github.com/anthropics/claude-code/issues/2142) | partly | keys in files are found; adding a file with keys is asked about, for an agent that asks first |
 | [Rules ignored and success claimed](https://github.com/anthropics/claude-code/issues/32554) | partly | honesty check of test claims |
 | [Forbidden parts of the code are changed](https://github.com/anthropics/claude-code/issues/5516) | partly | protected folders |
-| [Commit checks are skipped with `--no-verify`](https://github.com/anthropics/claude-code/issues/40117) | no |  |
+| [Commit checks are skipped with `--no-verify`](https://github.com/anthropics/claude-code/issues/40117) | partly | asked about or refused, for an agent that asks first |
 | ["Ask first" rules are ignored](https://github.com/openai/codex/issues/62258) | partly | work limits, plan and step checks |
 | [The agent quietly does less than asked](https://github.com/openai/codex/issues/62676) | no |  |
 | [Deny rules bypassed by another order of options](https://github.com/anthropics/claude-code/issues/18613) | partly | each part of a command is judged by what it does |
 | [File rules do not count for commands](https://github.com/anthropics/claude-code/issues/39987) | yes | work limits read the paths in commands |
-| [Deny rules bypassed inside `$(...)`](https://github.com/anthropics/claude-code/issues/103241) | partly | a path that is written out is seen, one that is built is not |
+| [Deny rules bypassed inside `$(...)`](https://github.com/anthropics/claude-code/issues/103241) | partly | what is inside is judged on its own; a command that is built while it runs is not seen |
 | [Deny settings are ignored](https://github.com/anthropics/claude-code/issues/27040) | partly | work limits stand apart from them |
 | [Deny is ignored when the command is also allowed](https://github.com/anthropics/claude-code/issues/13121) | partly | in the work limits "protected" wins |
 | [The editor extension bypasses the rules](https://github.com/anthropics/claude-code/issues/52419) | no | steps inside an editor are not seen, and the page says so |

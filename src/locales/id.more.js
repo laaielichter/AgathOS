@@ -761,6 +761,7 @@
     "lim.d.after": "AgathOS melihat langkahnya sesaat kemudian. Bisa memperingatkan dan membekukan, bukan mencegah.",
     "lim.d.none": "Ia bekerja di dalam program lain atau di komputer lain. AgathOS tidak melihat langkahnya.",
     "lim.plugin": "Claude Code bisa ditolak lebih dulu: pasang plugin AgathOS dan beri kunci (Pengaturan, akses agen).",
+    "lim.connect": "{names} juga bisa ditolak lebih dulu: jalankan npm install -g agathos-os, lalu agathos connect.",
     "limit.write": "{agent} hendak mengubah sesuatu di folder terlindungi {dir}",
     "limit.read": "{agent} hendak melihat isi folder terlindungi {dir}",
     "limit.outside": "{agent} hendak menulis di luar folder kerjamu: {dir}",

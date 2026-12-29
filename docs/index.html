@@ -3,9 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>AgathOS: free open-source watcher for local AI agents (Windows and macOS)</title>
-<meta name="description" content="AgathOS shows every AI agent, MCP server and model on your PC, scores the risk in plain words, warns before damage happens and gives you a real stop button. Free, open source, offline, no account, no telemetry.">
+<title>AgathOS: security for local AI agents. Free, open source, for agents and people</title>
+<meta name="description" content="Let Claude Code, Codex, Gemini CLI, Cursor, Copilot CLI and five more AI agents ask before a dangerous step, find hidden instructions and bad MCP servers, and keep a real stop button. Free, open source, local, no account.">
 <link rel="canonical" href="https://laaielichter.github.io/AgathOS/">
+<meta name="theme-color" content="#0b0f1a">
+<link rel="icon" href="logo.svg" type="image/svg+xml">
 <meta property="og:type" content="website">
 <meta property="og:title" content="AgathOS: the good guardian for your local AI agents">
 <meta property="og:description" content="Free, open-source app for Windows and macOS. See every AI agent on your PC, get warned before damage, and keep a real stop button.">
@@ -20,7 +22,8 @@
   "alternateName": "AgathOS AI agent watcher",
   "description": "Free, open-source app for Windows and macOS that watches the AI agents, MCP servers and models on your PC, warns before they do damage and gives you a stop button. Offline, no account, no telemetry.",
   "applicationCategory": "SecurityApplication",
-  "operatingSystem": "Windows, macOS",
+  "operatingSystem": "Windows, macOS, Linux (command line)",
+  "keywords": "AI agent security, MCP security, prompt injection, Claude Code, Codex, Gemini CLI, Cursor, OpenCode, destructive command guard",
   "license": "https://opensource.org/licenses/MIT",
   "url": "https://laaielichter.github.io/AgathOS/",
   "downloadUrl": "https://github.com/laaielichter/AgathOS/releases/latest",
@@ -30,73 +33,119 @@
 }
 </script>
 <style>
-:root{--bg:#0b0f1a;--panel:#141a2b;--line:#252e47;--text:#e8ebf4;--mute:#9aa3bd;--gold:#f0c866;--red:#f2607a}
+:root{--bg:#0b0f1a;--panel:#12182a;--line:#252e47;--text:#e8ebf4;--mute:#a3acc6;--gold:#f0c866;--red:#f2607a;--green:#63d2a4;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
 *{box-sizing:border-box}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 body{margin:0;background:var(--bg);color:var(--text);font:17px/1.6 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:860px;margin:0 auto;padding:0 20px 64px}
-header{padding:56px 0 24px}
-h1{font:600 clamp(2rem,6vw,3.2rem)/1.1 Georgia,"Times New Roman",serif;margin:0 0 14px}
-h2{font:600 1.6rem/1.2 Georgia,serif;margin:44px 0 12px}
-p{margin:0 0 14px}.lead{font-size:1.2rem;color:var(--mute)}
-a{color:var(--gold)}
+.wrap{max-width:1080px;margin:0 auto;padding:0 20px}
+nav{display:flex;align-items:center;gap:20px;padding:18px 0;flex-wrap:wrap}
+nav .brand{display:flex;align-items:center;gap:10px;font:600 1.2rem Georgia,serif;color:var(--text);text-decoration:none;margin-right:auto}
+nav a{color:var(--mute);text-decoration:none}nav a:hover{color:var(--text)}
+h1{font:600 clamp(2.1rem,5.2vw,3.5rem)/1.1 Georgia,"Times New Roman",serif;margin:0 0 18px;text-wrap:balance}
+h2{font:600 clamp(1.5rem,3vw,2rem)/1.2 Georgia,serif;margin:72px 0 14px}
+h3{font:600 1.05rem/1.35 system-ui,sans-serif;margin:0 0 6px}
+p{margin:0 0 14px}.lead{font-size:1.18rem;color:var(--mute)}
+a{color:var(--gold)}a:focus-visible{outline:2px solid var(--gold);outline-offset:3px;border-radius:4px}
+.hero{display:grid;grid-template-columns:1.05fr 1fr;gap:44px;align-items:center;padding:44px 0 20px}
+.hero>*{min-width:0}
 .btn{display:inline-block;background:var(--gold);color:#1a1405;text-decoration:none;font-weight:600;padding:12px 20px;border-radius:10px;margin:8px 10px 8px 0}
 .btn.alt{background:transparent;color:var(--text);border:1px solid var(--line)}
-img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:10px;display:block}
-figure{margin:24px 0}figcaption{color:var(--mute);font-size:.9rem;margin-top:6px}
-ul{padding-left:20px}li{margin:6px 0}
-table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:8px 12px;text-align:left;vertical-align:top}
-code{background:var(--panel);padding:2px 6px;border-radius:6px;font-size:.9em}
-footer{color:var(--mute);font-size:.9rem;border-top:1px solid var(--line);padding-top:20px;margin-top:48px}
+.small{color:var(--mute);font-size:.95rem}
+pre{margin:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:20px;font:14.5px/1.65 var(--mono);white-space:pre-wrap;overflow-wrap:anywhere}
+pre .p{color:var(--mute)}pre .no{color:var(--red)}pre .go{color:var(--green)}
+code{background:var(--panel);padding:2px 6px;border-radius:6px;font:.9em var(--mono)}
+img{max-width:100%;height:auto;border:1px solid var(--line);border-radius:12px;display:block}
+nav img{border:0;border-radius:7px}
+figure{margin:40px 0 0}figcaption{color:var(--mute);font-size:.9rem;margin-top:8px}
+.agents{display:flex;flex-wrap:wrap;gap:10px;list-style:none;padding:0;margin:22px 0}
+.agents li{border:1px solid var(--line);border-radius:999px;padding:7px 15px;background:var(--panel)}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:28px 36px;margin-top:26px}
+.grid p{margin:0;color:var(--mute);font-size:.98rem}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:24px}.two figure{margin:24px 0 0}
+.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}td,th{border:1px solid var(--line);padding:10px 12px;text-align:left;vertical-align:top}
+.faq{max-width:760px}
+footer{color:var(--mute);font-size:.95rem;border-top:1px solid var(--line);padding:24px 0 40px;margin-top:72px}
+@media (max-width:820px){.hero{grid-template-columns:1fr;gap:28px;padding-top:20px}.grid{grid-template-columns:1fr 1fr}.two{grid-template-columns:1fr}}
+@media (max-width:560px){.grid{grid-template-columns:1fr}nav{gap:14px}h2{margin-top:52px}}
 </style>
 </head>
 <body>
+<div class="wrap">
+<nav aria-label="Main"><a class="brand" href="./"><img src="logo.svg" width="32" height="32" alt="">AgathOS</a>
+<a href="#agents">For agents</a><a href="#people">For people</a><a href="#install">Install</a><a href="https://github.com/laaielichter/AgathOS">GitHub</a></nav>
 <main>
-<header>
-<h1>The good guardian for your local AI agents</h1>
-<p class="lead">AgathOS is a free, open-source app for Windows and macOS. It shows every AI agent, MCP server and model on your PC, scores the risk in plain words, warns you before they do damage, and gives you a real stop button.</p>
-<a class="btn" href="https://github.com/laaielichter/AgathOS/releases/latest">Download</a>
+<header class="hero">
+<div>
+<h1>The good guardian for your AI agents</h1>
+<p class="lead">Agents ask AgathOS before they do something they cannot undo. You see every agent on your computer and can stop any of them. Free, open source, and nothing leaves your PC.</p>
+<a class="btn" href="https://github.com/laaielichter/AgathOS/releases/latest">Download the app</a>
 <a class="btn alt" href="https://github.com/laaielichter/AgathOS">Source on GitHub</a>
-<p>Nothing leaves your PC. No account, no cloud, no telemetry. The only internet call is a once-a-day look at GitHub for a newer version, and one switch turns it off.</p>
+<p class="small">Windows and macOS. The command line and the hooks for agents also work on Linux.</p>
+</div>
+<pre aria-label="Example in a terminal"><span class="p">$</span> npm install -g agathos-os
+<span class="p">$</span> agathos connect
+<span class="go">Codex: asks AgathOS before every step</span>
+
+<span class="p">$</span> agathos check-action "git reset --hard"
+<span class="no">deny:</span> AgathOS: this step throws away work that is not committed, and a safety rule blocks it.
+<span class="go">instead:</span> Run git stash first, or use git restore &lt;file&gt; for one file.</pre>
 </header>
 
+<h2 id="agents">For agents of every kind</h2>
+<p><code>agathos connect</code> sets this up in one go for ten agents. They get a reason and a better way, not only "no".</p>
+<ul class="agents"><li>Claude Code</li><li>Codex</li><li>Gemini CLI</li><li>Cursor</li><li>GitHub Copilot CLI</li><li>Grok Build</li><li>Qwen Code</li><li>Factory Droid</li><li>Devin</li><li>OpenCode</li></ul>
+<div class="grid">
+<div><h3>Your own agent</h3><p><code>agathos hook any</code>: one step as JSON in, one answer as JSON out, from any language.</p></div>
+<div><h3>MCP server and plugin</h3><p>Every program that speaks MCP can ask whether a text, a file, a step or a whole plan is safe.</p></div>
+<div><h3>Commands read like a shell does</h3><p>Also inside <code>bash -c</code>, <code>$(...)</code>, <code>docker exec</code>, SQL and PowerShell.</p></div>
+</div>
+<p class="small" style="margin-top:22px">The hooks follow the documentation of each maker and are tested with messages in that form; the agents themselves were not run with them yet. <a href="https://github.com/laaielichter/AgathOS/blob/main/docs/agents.md">How it works for each agent</a></p>
+
+<h2 id="people">For the people who work with them</h2>
+<p>Prompt injection is not solved, and AgathOS does not pretend otherwise. It makes every AI on your PC visible and limits the damage.</p>
 <figure><img src="screenshot.png" width="1980" height="1244" alt="The AgathOS overview with six watchers, things to fix and agents active now"><figcaption>The overview (demo data).</figcaption></figure>
+<div class="grid" style="margin-top:40px">
+<div><h3>A real stop button</h3><p>Freeze, resume or stop an agent with everything it started, and see whether it worked.</p></div>
+<div><h3>Work limits</h3><p>Folders where agents have no business, and folders that are the only place to write.</p></div>
+<div><h3>Restore points</h3><p>Put back one file or a whole project, for any agent, with or without Git.</p></div>
+<div><h3>Flight recorder</h3><p>What the agent wrote in its log, next to what AgathOS saw on the disk.</p></div>
+<div><h3>Hidden instructions</h3><p>Invisible characters and attack text in instruction files, web text and tool results.</p></div>
+<div><h3>MCP servers and packages</h3><p>Known-bad packages, a server that changes after you approved it, install scripts that steal keys.</p></div>
+<div><h3>Models</h3><p>A look inside GGUF, safetensors, ONNX, Keras, NumPy and Ollama files, without running them.</p></div>
+<div><h3>Honesty check</h3><p>"All tests pass" is compared with the test runs.</p></div>
+<div><h3>Calm, in 20 languages</h3><p>At most three notifications an hour, and one <em>Fix all</em> button with undo for nearly everything.</p></div>
+</div>
+<div class="two">
+<figure><img src="agent-card.png" loading="lazy" width="1980" height="1292" alt="The ID card of an AI agent: who started it, risk score, reasons and the buttons to freeze or stop it"><figcaption>The ID card of an agent, with the reasons for its score.</figcaption></figure>
+<figure><img src="flight.png" loading="lazy" alt="A session in the flight recorder: files in the log of the agent next to files seen on the disk"><figcaption>The flight recorder: two sources, kept apart.</figcaption></figure>
+</div>
+<p style="margin-top:28px"><a href="https://github.com/laaielichter/AgathOS/blob/main/docs/features.md">Everything it does, and what each part cannot do</a></p>
 
-<h2>Why it exists</h2>
-<p>Most real harm from AI agents on personal computers did not come from an AI that wanted evil. It came from poisoned packages, skills and MCP servers, agents in "allow everything" mode, hidden instructions in repositories and rules files, local AI servers left open to the network, and agents that say "all tests pass" when they did not. Prompt injection is not solved. AgathOS does not pretend otherwise: it makes every AI on your PC visible and limits the damage.</p>
-
-<h2>What it does</h2>
-<ul>
-<li><strong>Six watchers:</strong> MCP servers and "approve everything" settings, mass deletion and model files, open AI ports and network worms, API keys, hidden text in instruction files, and every running agent with an ID card.</li>
-<li><strong>Intent engine:</strong> a risk score per agent from six layers, each with a reason you can read, including the lethal trifecta and an honesty check of what the agent says versus what the PC saw.</li>
-<li><strong>Fix it:</strong> one button, <em>Fix all</em>, with undo for nearly everything, and an <em>Explain</em> button on every finding.</li>
-<li><strong>Stop button:</strong> freeze an agent's whole process tree, stop it, cut it off from the internet, or pause all agents.</li>
-<li><strong>AI shield:</strong> checks where prompts and keys are sent, message boards agents take orders from, what is inside model files (GGUF, safetensors, ONNX, Keras, NumPy, Hugging Face, Ollama) and anything that copies an AI.</li>
-<li><strong>For AI programs:</strong> a Claude Code plugin, an MCP server and a command line let an agent ask "is this text safe to read?" and "may I do this step?". They only read and ask; they can never decide.</li>
-<li><strong>No install needed for the checks:</strong> <code>npx agathos-os check-text README.md</code> runs the same hidden-instruction check from the command line (Node.js 18 or newer).</li>
-<li><strong>20 languages</strong>, dark, light and an extra Stealth look.</li>
-</ul>
-
-<figure><img src="agent-card.png" width="1980" height="1292" alt="The ID card of an AI agent: who started it, risk score, reasons and the buttons to freeze or stop it"><figcaption>The ID card of an agent, with the reasons for its score.</figcaption></figure>
-
+<div class="faq">
 <h2>Questions people ask</h2>
 <p><strong>Is it safe to run?</strong> It runs on your PC only, has no account and no telemetry, and the local API listens on 127.0.0.1 with a key. The source is MIT licensed and public.</p>
 <p><strong>Does it work with Claude Code, Codex, Gemini CLI, Cursor, VS Code and Grok Build?</strong> Yes. It reads their settings and MCP servers, and for Claude Code, Codex and Grok Build it also reads the session transcript for the honesty check.</p>
 <p><strong>Does it replace antivirus?</strong> No. It watches AI agents and what they touch. It limits damage; it does not promise to catch everything.</p>
 <p><strong>What does it cost?</strong> Nothing.</p>
 
-<h2>Install</h2>
-<table>
+</div>
+
+<h2 id="install">Install</h2>
+<div class="scroll"><table>
 <tr><th>System</th><th>File on the <a href="https://github.com/laaielichter/AgathOS/releases/latest">latest release</a></th></tr>
 <tr><td>Windows (Intel/AMD)</td><td><code>AgathOS-Setup-&lt;version&gt;.exe</code></td></tr>
 <tr><td>Windows on ARM</td><td><code>AgathOS-Windows-ARM64-Setup-&lt;version&gt;.exe</code></td></tr>
 <tr><td>Mac, Apple chip</td><td><code>AgathOS-&lt;version&gt;-arm64.dmg</code></td></tr>
 <tr><td>Mac, Intel</td><td><code>AgathOS-&lt;version&gt;-x64.dmg</code></td></tr>
-</table>
-<p>The installers are not code-signed yet, so Windows or macOS may ask you to confirm the first start. The <a href="https://github.com/laaielichter/AgathOS#install">README</a> shows how.</p>
+</table></div>
+<p style="margin-top:14px">The installers are not code-signed yet, so Windows or macOS may ask you to confirm the first start. The <a href="https://github.com/laaielichter/AgathOS#install">README</a> shows how.</p>
 
-<footer>
-<p>AgathOS is MIT licensed. <a href="https://github.com/laaielichter/AgathOS">GitHub</a> · <a href="https://github.com/laaielichter/AgathOS/blob/main/docs/agents.md">Letting AI programs use AgathOS</a> · <a href="https://github.com/laaielichter/AgathOS/blob/main/SECURITY.md">Security</a> · <a href="llms.txt">llms.txt</a></p>
-</footer>
 </main>
+<footer>
+<p>AgathOS is MIT licensed. <a href="https://github.com/laaielichter/AgathOS">GitHub</a> · <a href="https://github.com/laaielichter/AgathOS/blob/main/docs/agents.md">Letting AI programs use AgathOS</a> · <a href="https://github.com/laaielichter/AgathOS/blob/main/CONTRIBUTING.md">Help build it</a> · <a href="https://github.com/laaielichter/AgathOS/blob/main/SECURITY.md">Security</a> · <a href="llms.txt">llms.txt</a></p>
+</footer>
+</div>
 </body>
 </html>

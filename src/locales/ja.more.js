@@ -761,6 +761,7 @@
     "lim.d.after": "AgathOS は少し後に操作を見ます。警告と凍結はできますが、防ぐことはできません。",
     "lim.d.none": "別のプログラムの中か、別のコンピューターで動きます。AgathOS には操作が見えません。",
     "lim.plugin": "Claude Code は事前に拒否できます。AgathOS プラグインを入れてキーを渡してください（設定、エージェントのアクセス）。",
+    "lim.connect": "{names} も事前に拒否できます。npm install -g agathos-os を実行し、続けて agathos connect を実行してください。",
     "limit.write": "{agent} が保護フォルダー {dir} の中を変更しようとしました",
     "limit.read": "{agent} が保護フォルダー {dir} の中を見ようとしました",
     "limit.outside": "{agent} が作業フォルダーの外に書き込もうとしました: {dir}",

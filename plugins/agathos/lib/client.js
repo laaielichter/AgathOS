@@ -69,6 +69,12 @@ function outcome(r) {
   return { ok: true, data: r.json.untrusted === true ? r.json.data : r.json };
 }
 
+// The text that a step writes in a file is not looked at when a step is judged, and a big file would make the question too big to be answered.
+const TEXT = /^(?:content|contents|new_string|old_string|new_str|old_str|file_text|newString|oldString|new_source|edits)$/;
+const withoutText = (input) => (input && typeof input === 'object' && !Array.isArray(input) ? Object.fromEntries(Object.entries(input).filter(([k, v]) => !TEXT.test(k) || (typeof v === 'string' && v.length < 2000))) : input);
+
+const helpful = (r, own) => (r.decision !== 'allow' && own.decision !== 'allow' ? { ...(own.rule ? { rule: own.rule } : {}), ...(own.instead ? { instead: own.instead } : {}) } : {});
+
 function create(env = process.env, { timeout } = {}) {
   const cfg = settings(env);
   const api = async (method, urlPath, body) => {
@@ -93,10 +99,12 @@ function create(env = process.env, { timeout } = {}) {
     port: cfg.port,
     checkText: (text, source) => either(() => api('POST', '/v1/check-text', { text, source }), () => Ask.checkText(text, { file: source })),
     checkFile: (p) => either(() => api('POST', '/v1/check-file', { path: p }), () => Ask.checkFile(p)),
-    checkAction: async (tool, input, cwd, agent) => {
-      const r = await api('POST', '/v1/check', { agent, tool, input, cwd });
-      if (r.ok && r.data && typeof r.data.decision === 'string') return done('app', r.data);
-      return done('standalone', Ask.checkAction({ tool, input, cwd }), cfg.token ? `${r.message || WHY.other} The checks of this program alone were used.` : '');
+    checkAction: async (tool, input, cwd, agent, { hook } = {}) => {
+      const r = await api('POST', '/v1/check', { agent, tool, input: withoutText(input), cwd, ...(hook ? { hook: true } : {}) });
+      const own = Ask.checkAction({ tool, input, cwd });
+      // The app decides. What to do instead comes from the checks here, when they object to the same step.
+      if (r.ok && r.data && typeof r.data.decision === 'string') return done('app', { ...r.data, ...helpful(r.data, own) });
+      return done('standalone', own, cfg.token ? `${r.message || WHY.other} The checks of this program alone were used.` : '');
     },
     // A whole plan at once: every step gets the answer that checkAction gives, and the plan the most careful of them.
     checkPlan: async (steps, cwd, agent) => {
@@ -104,10 +112,11 @@ function create(env = process.env, { timeout } = {}) {
       let mode = 'app';
       let note = '';
       for (const s of steps) {
-        const api1 = await api('POST', '/v1/check', { agent, tool: s.tool, input: s.input, cwd });
-        const r = api1.ok && api1.data && typeof api1.data.decision === 'string' ? api1.data : Ask.checkAction({ tool: s.tool, input: s.input, cwd });
+        const api1 = await api('POST', '/v1/check', { agent, tool: s.tool, input: withoutText(s.input), cwd });
+        const own = Ask.checkAction({ tool: s.tool, input: s.input, cwd });
+        const r = api1.ok && api1.data && typeof api1.data.decision === 'string' ? api1.data : own;
         if (r !== api1.data) { mode = 'standalone'; if (cfg.token) note = `${api1.message || WHY.other} The checks of this program alone were used for a part.`; }
-        out.push({ step: out.length + 1, decision: r.decision, action: r.action, ...(r.reason ? { reason: r.reason } : {}) });
+        out.push({ step: out.length + 1, decision: r.decision, action: r.action, ...(r.reason ? { reason: r.reason } : {}), ...helpful(r, own) });
       }
       const has = (d) => out.some((x) => x.decision === d);
       return done(mode, { decision: has('deny') ? 'deny' : has('ask') ? 'ask' : 'allow', steps: out }, note);
