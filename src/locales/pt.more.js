@@ -761,6 +761,7 @@
     "lim.d.after": "O AgathOS vê os passos um pouco depois. Pode avisar e congelar, não impedir.",
     "lim.d.none": "Ele trabalha dentro de outro programa ou em outro computador. O AgathOS não vê os passos.",
     "lim.plugin": "O Claude Code pode ser recusado antes: instale o plugin do AgathOS e dê a ele uma chave (Configurações, acesso de agentes).",
+    "lim.connect": "{names} também pode ser recusado antes: execute npm install -g agathos-os e depois agathos connect.",
     "limit.write": "{agent} tentou mudar algo na pasta protegida {dir}",
     "limit.read": "{agent} tentou olhar a pasta protegida {dir}",
     "limit.outside": "{agent} tentou escrever fora das suas pastas de trabalho: {dir}",

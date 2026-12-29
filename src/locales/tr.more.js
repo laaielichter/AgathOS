@@ -820,6 +820,7 @@
     "lim.d.after": "AgathOS adımlarını biraz sonra görür. Uyarabilir ve dondurabilir ama engelleyemez.",
     "lim.d.none": "Başka bir programın içinde ya da başka bir bilgisayarda çalışır. AgathOS adımlarını görmez.",
     "lim.plugin": "Claude Code önceden reddedilebilir: AgathOS eklentisini kur ve ona bir anahtar ver (Ayarlar, aracı erişimi).",
+    "lim.connect": "{names} da önceden reddedilebilir: npm install -g agathos-os, ardından agathos connect çalıştır.",
     "limit.write": "{agent} korunan {dir} klasöründe değişiklik yapmak istedi",
     "limit.read": "{agent} korunan {dir} klasörüne bakmak istedi",
     "limit.outside": "{agent} çalışma klasörlerinin dışına yazmak istedi: {dir}",

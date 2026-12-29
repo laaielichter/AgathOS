@@ -515,6 +515,8 @@ module.exports = async function pluginTests({ ok, tmp, eng }) {
     ok(typeof r.code === 'number' && r.code !== 3, T + `plain ${args[0]} runs through the real CLI with a key and has an exit code`);
     ok(!/^\s*\{/m.test(r.out), T + `plain ${args[0]} does not print JSON`);
   }
+  const bigStep = await Client.create({ AGATHOS_TOKEN: kfull.token, AGATHOS_PORT: String(sport) }).checkAction('Write', { file_path: '/home/me/p/a.js', content: 'x'.repeat(3 * 1024 * 1024) }, '/home/me/p');
+  ok(bigStep.mode === 'app' && bigStep.decision === 'allow', T + 'a step that writes a big file is still judged by the app');
   await new Promise((r) => srv.close(r));
 
   // ---------- shell commands are refused, tools with a scary name are asked about ----------

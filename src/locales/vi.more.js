@@ -820,6 +820,7 @@
     "lim.d.after": "AgathOS thấy các bước của nó sau một lát. Có thể cảnh báo và đóng băng, không thể ngăn trước.",
     "lim.d.none": "Nó chạy bên trong chương trình khác hoặc trên máy khác. AgathOS không thấy các bước của nó.",
     "lim.plugin": "Có thể từ chối Claude Code trước: cài plugin AgathOS và cấp cho nó một khóa (Cài đặt, quyền truy cập của tác nhân).",
+    "lim.connect": "Cũng có thể từ chối {names} trước: chạy npm install -g agathos-os rồi agathos connect.",
     "limit.write": "{agent} định thay đổi gì đó trong thư mục được bảo vệ {dir}",
     "limit.read": "{agent} định xem thư mục được bảo vệ {dir}",
     "limit.outside": "{agent} định ghi ra ngoài thư mục làm việc của bạn: {dir}",

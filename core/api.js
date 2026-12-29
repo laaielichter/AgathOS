@@ -77,12 +77,12 @@ function start(engine, access, opts = {}) {
       run: ({ url }) => ({ body: Z.envelope(View.events(engine.store.events, { since: num(url.searchParams.get('since'), 0, Number.MAX_SAFE_INTEGER, 0), limit: num(url.searchParams.get('limit'), 1, 200, 100) }), BIG) }),
     }],
     ['POST /v1/check', {
-      scope: 'ask', cls: 'ask', max: 64 * KB,
+      scope: 'ask', cls: 'ask', max: 512 * KB,
       run: ({ who, j }) => {
         const tool = Z.text(j.tool, 100);
         let r;
         try {
-          r = engine.checkToolCall({ agent: Z.text(j.agent, 40) || who.name, tool, input: j.input && typeof j.input === 'object' ? j.input : {}, cwd: typeof j.cwd === 'string' ? j.cwd.slice(0, 1000) : undefined });
+          r = engine.checkToolCall({ agent: Z.text(j.agent, 40) || who.name, tool, input: j.input && typeof j.input === 'object' ? j.input : {}, cwd: typeof j.cwd === 'string' ? j.cwd.slice(0, 1000) : undefined, hook: j.hook === true });
         } catch (_) {
           r = { decision: 'ask', action: 'UNKNOWN', reason: 'AgathOS could not tell what this step does.' };   // when in doubt, ask the person
         }

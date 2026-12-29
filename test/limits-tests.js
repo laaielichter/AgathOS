@@ -79,6 +79,14 @@ module.exports = async ({ ok, tmp }) => {
   e.limitStep('codex', { tool: 'Read', input: { file_path: path.join(doc, 'z.txt') }, cwd: work, action: 'READ_FILE' });
   ok(ev('limit.read').length === 1 && e.limitCover().find((x) => x.id === 'codex').cover === 'after', N + 'engine: a program that asks but is not held back is still reported when it goes on');
 
+  // the hook of that same agent really holds it back
+  e.limitSaid.clear(); st.events.length = 0;
+  ok(e.checkToolCall({ agent: 'codex', tool: 'Read', input: { file_path: path.join(doc, 'y.txt') }, cwd: work, hook: true }).decision === 'deny', N + 'engine: the hook of another agent is refused as well');
+  e.limitStep('codex', { tool: 'Read', input: { file_path: path.join(doc, 'y.txt') }, cwd: work, action: 'READ_FILE' });
+  ok(!ev('limit.read').length && e.limitCover().find((x) => x.id === 'codex').cover === 'before' && e.checkToolCall({ agent: 'nobody', tool: 'Read', input: {}, hook: true }) && !st.state.asked.nobody, N + 'engine: an agent that asks through its hook counts as refused beforehand');
+  const patch = `*** Begin Patch\n*** Update File: ${path.join(doc, 'x.txt')}\n@@\n-a\n+b\n*** End Patch`;
+  ok(e.checkToolCall({ agent: 'codex', tool: 'apply_patch', input: { command: patch }, cwd: work, hook: true }).decision === 'deny', N + 'engine: a file in a patch counts for the limits');
+
   // ---------- working time ----------
   const T = 'working time: ';
   const t = Date.now(); let ice = [];
