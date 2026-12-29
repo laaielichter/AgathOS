@@ -1,3 +1,5 @@
+# Builds the installers on every push to main. When package.json holds a version that has no GitHub release yet, the release is made
+# from them by itself. Raising the version is all it takes; "Run workflow" with "release" does the same by hand.
 name: Installers
 
 on:
@@ -101,7 +103,7 @@ jobs:
   release:
     # The ARM installer is added when it was built; a failed or skipped ARM job does not hold back the others.
     needs: [windows, windows-arm, mac]
-    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.mac.result == 'success' && (startsWith(github.ref, 'refs/tags/v') || inputs.release) }}
+    if: ${{ !cancelled() && needs.windows.result == 'success' && needs.mac.result == 'success' && (github.event_name == 'push' || inputs.release) }}
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -109,25 +111,48 @@ jobs:
       - uses: actions/checkout@v7
         with:
           persist-credentials: false
+      # A release that exists is never changed by a push: only a new version, a tag or a run by hand gets past this.
       - id: v
-        run: echo "version=$(node -p "require('./package.json').version")" >> "$GITHUB_OUTPUT"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ON_MAIN: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+        run: |
+          v="$(node -p "require('./package.json').version")"
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[].tag_name')"
+          if [ "$ON_MAIN" = "true" ] && grep -qxF "v$v" <<< "$tags"; then
+            echo "v$v is already released"
+            echo "make=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "make=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/download-artifact@v8
+        if: steps.v.outputs.make == 'true'
         with:
           path: out
           merge-multiple: true
+      # What is new in this version comes from CHANGELOG.md, with the thanks to the people who helped.
       - name: Text of the release
+        if: steps.v.outputs.make == 'true'
+        env:
+          V: ${{ steps.v.outputs.version }}
         run: |
-          v="${{ steps.v.outputs.version }}"
+          v="$V"
           {
-            echo "Windows: AgathOS-Setup-$v.exe"
+            awk -v head="## $v" '$0 == head { on = 1; next } /^## / { on = 0 } on' CHANGELOG.md
+            echo
+            echo "### Which file do I need?"
+            echo
+            echo "- Windows: AgathOS-Setup-$v.exe"
             if ls out/AgathOS-Windows-ARM64-Setup-*.exe > /dev/null 2>&1; then
-              echo "Windows on an ARM chip (Snapdragon): AgathOS-Windows-ARM64-Setup-$v.exe"
+              echo "- Windows on an ARM chip (Snapdragon): AgathOS-Windows-ARM64-Setup-$v.exe"
             fi
-            echo "Mac with Apple chip (M1 and newer): AgathOS-$v-arm64.dmg"
-            echo "Mac with Intel chip: AgathOS-$v-x64.dmg"
+            echo "- Mac with Apple chip (M1 and newer): AgathOS-$v-arm64.dmg"
+            echo "- Mac with Intel chip: AgathOS-$v-x64.dmg"
           } > release-text.md
           cat release-text.md
       - uses: softprops/action-gh-release@v3
+        if: steps.v.outputs.make == 'true'
         with:
           tag_name: v${{ steps.v.outputs.version }}
           name: AgathOS ${{ steps.v.outputs.version }}

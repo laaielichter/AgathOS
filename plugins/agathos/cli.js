@@ -3,6 +3,7 @@
 // AgathOS - command line: the checks of AgathOS for scripts, build servers and AI programs that run commands.
 //   agathos check-text [FILE|-]      is this text safe to read? (a file, or text on stdin)
 //   agathos check-file PATH          is this file safe to read?
+//   agathos check-folder PATH        is this folder safe to work in?
 //   agathos check-action TOOL [JSON] may I do this step?      agathos check-action Bash '{"command":"ls"}'
 //   agathos status | agents | findings [N] | report NOTE        need a running AgathOS and a key (AGATHOS_TOKEN)
 //   agathos mcp                      the MCP server, on stdin and stdout
@@ -25,6 +26,7 @@ const HELP = `AgathOS ${VERSION} - checks for AI programs
 
   agathos check-text [FILE|-]        is this text safe to read? (a file, or text on stdin)
   agathos check-file PATH            is this file safe to read?
+  agathos check-folder PATH          is this folder safe to work in?
   agathos check-action TOOL [JSON]   may I do this step?   agathos check-action Bash '{"command":"ls"}'
   agathos check-action "COMMAND"     the same for a command as you type it, with a space in it
   agathos status                     the state of this PC          (needs a running AgathOS and a key)
@@ -71,6 +73,19 @@ function human(r) {
     const at = Array.isArray(f.lines) && f.lines.length ? ` (line ${f.lines.join(', ')})` : '';
     lines.push(`  ${f.severity === 'alarm' ? '!' : '-'} ${f.what}${at}`);
   }
+  // check-folder (#24): how many files were checked, then only the files that
+  // are not calm, worst first, each with its findings. Paths are relative.
+  if (Array.isArray(r.files)) {
+    const shown = r.files.length;
+    lines.push(`${r.filesChecked} file${r.filesChecked === 1 ? '' : 's'} checked${r.notCalm ? `, ${r.notCalm} not calm${r.notCalm > shown ? `, ${shown} shown` : ''}` : ''}`);
+    for (const f of r.files) {
+      lines.push(`  ${f.verdict}  ${f.path}`);
+      for (const x of f.findings || []) {
+        const at = Array.isArray(x.lines) && x.lines.length ? ` (line ${x.lines.join(', ')})` : '';
+        lines.push(`    ${x.severity === 'alarm' ? '!' : '-'} ${x.what}${at}`);
+      }
+    }
+  }
   if (r.advice) lines.push(r.advice);
   if (r.checked && r.checked.length) lines.push(`checked: ${r.checked.join(', ')}`);
   if (r.note) lines.push(r.note);
@@ -92,11 +107,11 @@ function human(r) {
 // the whole rest of the line is its sentence. Anything that starts with '-' and
 // is not a known option is a typo, not a file name; a lone '-' still means stdin.
 const MAX_ARGS = {
-  'check-text': 1, 'check-file': 1, 'check-action': 2,
+  'check-text': 1, 'check-file': 1, 'check-folder': 1, 'check-action': 2,
   status: 0, agents: 0, findings: 1, hook: 1, connections: 0,
 };
 const ARGS_HINT = {
-  'check-text': 'one file (or - for stdin)', 'check-file': 'one file',
+  'check-text': 'one file (or - for stdin)', 'check-file': 'one file', 'check-folder': 'one folder',
   'check-action': 'a tool name and one JSON input',
   status: 'no arguments', agents: 'no arguments', findings: 'one number', hook: 'the name of one agent', connections: 'no arguments',
 };
@@ -194,6 +209,8 @@ async function main(argv) {
     if (!r) r = await c.checkText(text, from && from !== '-' ? path.basename(from) : '');
   } else if (cmd === 'check-file') {
     r = args[1] ? await c.checkFile(args[1].startsWith('~') ? args[1] : path.resolve(args[1])) : { ok: false, error: 'path', message: 'Give the path of a file.' };
+  } else if (cmd === 'check-folder') {
+    r = args[1] ? await c.checkFolder(args[1].startsWith('~') ? args[1] : path.resolve(args[1])) : { ok: false, error: 'path', message: 'Give the path of a folder.' };
   } else if (cmd === 'check-action') {
     // The input is a JSON object. A string, a list or a number is refused, not replaced by {}:
     // an empty command would be checked instead, and the answer would be a wrong `allow`.

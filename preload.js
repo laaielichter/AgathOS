@@ -5,7 +5,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 const call = (name) => (...args) => ipcRenderer.invoke(`agathos:${name}`, ...args);
 
 contextBridge.exposeInMainWorld('agathos', {
-  version: '0.16.0',
+  version: '0.17.0',
   platform: process.platform,
   snapshot: call('snapshot'),
   scan: call('scan'),
@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld('agathos', {
   agentAudit: call('agentAudit'),
   openMain: call('openMain'),
   checkText: call('checkText'),
+  openCheckFile: call('openCheckFile'),
   copyText: call('copyText'),
   snooze: call('snooze'),
   saveReport: call('saveReport'),

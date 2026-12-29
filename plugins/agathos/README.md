@@ -1,6 +1,6 @@
 # AgathOS plugin for Claude Code
 
-Ask [AgathOS](https://github.com/laaielichter/AgathOS) before you trust something. The plugin gives Claude Code seven
+Ask [AgathOS](https://github.com/laaielichter/AgathOS) before you trust something. The plugin gives Claude Code nine
 tools, a hook that asks AgathOS before a tool runs, a hook that looks at what tools bring in, and a skill that says when
 to use them.
 
@@ -15,7 +15,7 @@ not there. The plugin cannot start programs or write files (a test checks that).
 /plugin install agathos@agathos
 ```
 
-It needs Node.js 18 or newer. It works at once, alone: the checks of a text, a file and a step run inside the plugin.
+It needs Node.js 18 or newer. It works at once, alone: the checks of a text, a file, a folder and a step run inside the plugin.
 
 ## Connect it to the AgathOS app (optional, better)
 
@@ -41,6 +41,8 @@ finding: that is for you, in the AgathOS window. Do not give an AI program the o
 |---|---|
 | `agathos_check_text` | Is this text safe to read? Hidden characters, orders to ignore rules, orders to copy an AI, standing orders from message boards, keys |
 | `agathos_check_file` | The same for a file, plus install scripts in `package.json` and GitHub workflows |
+| `agathos_check_folder` | The same for a whole folder: instruction files, MCP files, `package.json` files and workflows, worst verdict wins |
+| `agathos_check_plan` | A whole plan of up to 20 steps at once |
 | `agathos_check_action` | May I do this step? `allow`, `ask` or `deny`, and what to do instead when there is a safer way |
 | `agathos_status`, `agathos_findings`, `agathos_agents` | What AgathOS sees on this PC (needs the app and a key) |
 | `agathos_report` | Tell you about a worry; shows up in the AgathOS window. At most six an hour |

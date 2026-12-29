@@ -1717,7 +1717,52 @@
     renderCheck();
   });
   $('checkClean').addEventListener('click', async () => { if (checkRes && A.copyText) { await A.copyText(checkRes.clean); toast(t('check.copied')); } });
-  $('checkInput').addEventListener('input', () => { $('checkCount').textContent = t('check.chars', { n: [...$('checkInput').value].length }); });
+  $('checkInput').addEventListener('input', () => { $('checkCount').textContent = t('check.chars', { n: [...$('checkInput').value].length }); $('checkFile').textContent = ''; });
+  // A file, opened or dropped (#26): its text goes in the field and the
+  // existing check runs, so Copy clean text works unchanged.
+  async function showCheckFile({ text, name, truncated }) {
+    $('checkInput').value = text;
+    $('checkCount').textContent = t('check.chars', { n: [...text].length });
+    $('checkFile').textContent = t('check.file', { name }) + (truncated ? ' ' + t('check.cut') : '');
+    if (!A.checkText) return;
+    checkRes = await A.checkText(text);
+    renderCheck();
+  }
+  function showCheckBinary() {
+    checkRes = null;
+    $('checkClean').hidden = true;
+    $('checkFile').textContent = '';
+    fill($('checkResult'), h('div', { class: 'check-ok', text: t('check.binary') }));
+  }
+  $('checkOpen').addEventListener('click', async () => {
+    if (!A.openCheckFile) return;
+    const got = await A.openCheckFile();
+    if (!got || got.cancelled) return;
+    if (!got.ok) { if (got.error === 'binary') showCheckBinary(); return; }
+    await showCheckFile(got);
+  });
+  const checkBox = document.querySelector('.check-box');
+  if (checkBox) {
+    checkBox.addEventListener('dragover', (e) => { e.preventDefault(); checkBox.classList.add('drag'); });
+    checkBox.addEventListener('dragleave', () => checkBox.classList.remove('drag'));
+    checkBox.addEventListener('drop', async (e) => {
+      e.preventDefault();
+      checkBox.classList.remove('drag');
+      const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+      if (!file) return;
+      // The page reads the dropped file itself, at most 2 MB, so no path
+      // crosses the bridge. The binary rule is the core one: more than 8
+      // NUL characters in the first 8192.
+      // Text in UTF-16 (Notepad can save that) starts with FF FE or FE FF.
+      const bytes = new Uint8Array(await file.slice(0, 2 * 1024 * 1024).arrayBuffer());
+      const code = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+      const text = new TextDecoder(code).decode(bytes);
+      let nuls = 0;
+      for (const c of text.slice(0, 8192)) if (c === '\0') nuls++;
+      if (text.length && nuls > 8) { showCheckBinary(); return; }
+      await showCheckFile({ text, name: file.name, truncated: file.size > 2 * 1024 * 1024 });
+    });
+  }
   function renderCheck() {
     $('checkInput').placeholder = t('check.placeholder');
     const box = $('checkResult');

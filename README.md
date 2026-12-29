@@ -39,12 +39,14 @@ agathos connect
 |:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|:---:|
 | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | `agathos hook any` |
 
-What the agent hears is a reason and a better way, not only "no":
+What the agent hears is a reason and a better way, not only "no". Every answer here came from the program itself:
 
-```console
-$ agathos check-action "git reset --hard"
-deny: AgathOS: this step throws away work that is not committed, and a safety rule blocks it.
-instead: Run git stash first, or use git restore <file> for one file.
+![AgathOS allows npm test, and stops git reset --hard, rm -rf ~ inside bash -c, and a script piped from curl into a shell](docs/demo.svg)
+
+Try it without installing anything:
+
+```sh
+npx -y agathos-os@latest check-action "git reset --hard"
 ```
 
 The hooks follow the documentation of each maker and are tested with messages in that form; the agents themselves were not run with them yet.
@@ -127,6 +129,7 @@ and works on Windows, macOS and Linux, without the app:
 
 ```
 npx agathos-os check-text README.md
+npx agathos-os check-folder PATH   # a whole repository, before an agent works in it
 npx agathos-os check-action Bash '{"command":"ls"}'
 npm install -g agathos-os     # then just: agathos check-file PATH
 agathos connect               # let the agents on this computer ask before every step

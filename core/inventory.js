@@ -131,19 +131,9 @@ async function envEndpoints() {
 }
 
 // ---------- Instruction files, skills, .env, project configs ----------
-function isInstructionFile(full, name) {
-  const n = name.toLowerCase();
-  if (C.INSTRUCTION_FILES.has(n)) return true;
-  if (C.INSTRUCTION_DIR_HINTS.some((re) => re.test(full)) && /\.(md|mdc|txt|json|ya?ml)$/i.test(n)) return true;
-  return false;
-}
-
-// Project-level MCP files: .cursor/mcp.json, .vscode/mcp.json, .kiro/settings/mcp.json, .grok/settings.json, .gemini/settings.json …
-function isProjectMcp(f) {
-  return /[\\/]\.(cursor|vscode|kiro[\\/]settings|roo|trae|windsurf|factory|kimi)[\\/]mcp\.json$/i.test(f) ||
-    /[\\/]\.grok[\\/](settings\.json|config\.toml)$/i.test(f) ||
-    /[\\/]\.(gemini|qwen)[\\/]settings\.json$/i.test(f) || /[\\/](opencode|crush)\.json$/i.test(f);
-}
+// isInstructionFile and isProjectMcp live in catalog.js (#24): check-folder
+// needs them in the plugin, and this file is not in the plugin.
+const { isInstructionFile, isProjectMcp } = C;
 const projectMcpFormat = (f) => (/\.toml$/i.test(f) ? 'toml' : 'json');
 function projectName(f) {
   const parts = f.split(/[\\/]/);

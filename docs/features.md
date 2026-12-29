@@ -184,7 +184,7 @@ and changes nothing. It does not look inside File History or other backup progra
 an external disk, so it only says "no sign of a backup": if you have one it cannot see, press
 *Dismiss*. Switch it off in Settings.
 
-**Check text.** Paste a prompt, README, rules file or web text before an agent reads it.
+**Check text.** Paste a prompt, README, rules file or web text before an agent reads it, open a file, or drop one on the page.
 AgathOS shows hidden characters (and decodes them), attack text and keys, and copies a clean
 version for you.
 
