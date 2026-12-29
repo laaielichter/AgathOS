@@ -18,6 +18,7 @@ const trayMenu = require('./core/traymenu');
 const report = require('./core/report');
 const selfcheck = require('./core/selfcheck');
 const { checkText } = require('./core/textscan');
+const { readTextFile } = require('./core/ask');
 const { Notifier } = require('./core/notifier');
 const errlog = require('./core/errlog');
 const { trustedIpcSender } = require('./core/ipc-trust');
@@ -600,6 +601,16 @@ function wireIpc() {
   h('uiState', () => ({ ...(store.state.ui || {}), snoozeUntil: store.state.snoozeUntil || 0, update: updateInfo, version: app.getVersion() }));
   // From the mini pop-up: open the full window (optionally on a page or the fix dialog).
   h('checkText', (text) => checkText(typeof text === 'string' ? text : ''));
+  // Open a file for the Check text page (#26). The dialog and the reading stay
+  // here: the page gets the text, the file name and whether it was cut, never
+  // a path. A binary file is refused by the shared reader.
+  h('openCheckFile', async () => {
+    const r = await dialog.showOpenDialog(parentWin(), { properties: ['openFile'] });
+    if (r.canceled || !r.filePaths[0]) return { ok: false, cancelled: true };
+    const got = readTextFile(r.filePaths[0]);
+    if (got.error) return { ok: false, error: got.error, name: got.name || '' };
+    return { ok: true, text: got.text, name: got.name, size: got.size, truncated: got.truncated };
+  });
   // Since Electron 44 the clipboard writes through a promise; older versions return nothing. Await handles both.
   h('copyText', async (text) => { if (typeof text !== 'string') return false; try { await clipboard.writeText(text); return true; } catch (_) { return false; } });
   h('snooze', (what) => { snooze(what === '1h' ? 3600 * 1000 : what === 'tomorrow' ? untilTomorrow() : 0); return store.state.snoozeUntil || 0; });

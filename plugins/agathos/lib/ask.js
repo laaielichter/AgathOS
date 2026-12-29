@@ -322,6 +322,24 @@ function readHead(p, max) {
 }
 
 
+// The shared reader (#26): the first MAX_FILE bytes of a file as text, for
+// checkFile and for the Check text page, so both read a file the same way.
+// A binary file is refused, not read. Look for a UTF-16 BOM before counting
+// NUL bytes: a UTF-16 text file is full of zero bytes but must be decoded
+// like any other text. A BOM is not proof of UTF-16 text though: a UTF-32LE
+// file starts FF FE 00 00, takes the UTF-16LE path and decodes to a NUL
+// between every letter, so the shared NUL rule looks at the decoded text
+// and a file we did not really read stays refused instead of looking calm.
+function readTextFile(p) {
+  const got = readHead(p, MAX_FILE);
+  if (got.error) return { error: got.error };
+  const name = path.basename(got.real);
+  const decoded = U.decodeTextBuffer(got.buf);
+  const base = { name, size: got.size, bytesRead: got.buf.length, truncated: got.size > got.buf.length, real: got.real };
+  if (got.buf.length && U.hasBinaryNuls(decoded.text)) return { error: 'binary', ...base };
+  return { text: decoded.text, ...base };
+}
+
 // The MCP servers a file defines, known by content and not by name (#23): a
 // .json file counts when it holds at least one server entry with a command
 // or an address, and a .toml file when it holds an [mcp_servers.*] table
@@ -348,24 +366,17 @@ function checkFile(given) {
   // AgathOS writes paths as ~/folder/file; that means the home folder of the person.
   const p = given === '~' || /^~[\\/]/.test(given) ? path.join(os.homedir(), given.slice(1)) : given;
   if (!path.isAbsolute(p)) return { ok: false, error: 'absolute', message: 'The path must be absolute.' };
-  const got = readHead(p, MAX_FILE);
-  if (got.error) return { ok: false, error: got.error, message: got.error === 'missing' ? 'There is no such file.' : got.error === 'notFile' ? 'That is not a regular file.' : 'The file cannot be read.' };
-  const name = path.basename(got.real);
-  // Look for a UTF-16 BOM before counting NUL bytes: a UTF-16 text file is full
-  // of zero bytes but must be decoded and checked like any other text. A BOM is
-  // not proof of UTF-16 text though: a UTF-32LE file starts FF FE 00 00, takes
-  // the UTF-16LE path and decodes to a NUL between every letter. The shared
-  // NUL rule looks at the decoded text for both kinds of file, so a file we did
-  // not really read stays `unknown` instead of looking calm.
-  const decoded = U.decodeTextBuffer(got.buf);
-  const fileInfo = { bytesRead: got.buf.length, totalBytes: got.size };
-  if (got.buf.length && U.hasBinaryNuls(decoded.text)) {
+  const got = readTextFile(p);
+  if (got.error && got.error !== 'binary') return { ok: false, error: got.error, message: got.error === 'missing' ? 'There is no such file.' : got.error === 'notFile' ? 'That is not a regular file.' : 'The file cannot be read.' };
+  const name = got.name;
+  const fileInfo = { bytesRead: got.bytesRead, totalBytes: got.size };
+  if (got.error === 'binary') {
     return finish({
       ok: true, verdict: 'unknown', findings: [], checked: [],
       file: Z.text(name, 80), size: got.size, advice: ADVICE.unknown,
     }, fileInfo);
   }
-  const text = decoded.text;
+  const text = got.text;
   const out = scanText(text, name);
   const add = (key, sev) => { if (!out.findings.some((f) => f.id === key)) out.findings.push(finding(key, sev)); };
   if (more('./supply') && name.toLowerCase() === 'package.json') {
@@ -493,4 +504,4 @@ function checkAction({ tool, input, cwd } = {}) {
   return { decision: 'allow', action };
 }
 
-module.exports = { checkText, checkFile, checkFolder, checkAction, WORDS, ADVICE, ACTION_WORDS, MAX_TEXT, MAX_FILE, MAX_FOLDER_DEPTH, MAX_FOLDER_FILES, coverage: () => ({ copyOrders: !!more('./copies'), standingOrders: !!more('./boards'), installScripts: !!more('./supply') }) };
+module.exports = { checkText, checkFile, checkFolder, readTextFile, checkAction, WORDS, ADVICE, ACTION_WORDS, MAX_TEXT, MAX_FILE, MAX_FOLDER_DEPTH, MAX_FOLDER_FILES, coverage: () => ({ copyOrders: !!more('./copies'), standingOrders: !!more('./boards'), installScripts: !!more('./supply') }) };

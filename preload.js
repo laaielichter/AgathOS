@@ -54,6 +54,7 @@ contextBridge.exposeInMainWorld('agathos', {
   agentAudit: call('agentAudit'),
   openMain: call('openMain'),
   checkText: call('checkText'),
+  openCheckFile: call('openCheckFile'),
   copyText: call('copyText'),
   snooze: call('snooze'),
   saveReport: call('saveReport'),

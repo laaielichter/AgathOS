@@ -308,6 +308,22 @@ ok(T.scanText('abc \u202e cba').reasons.some((r) => r.key === 'file.bidi'), 'bid
   ok(j.truncated === true && j.verdict === 'watch' && /MB/.test(j.advice), 'check-file CLI --json: the same cut is in the JSON');
 }
 
+// ---------- the shared reader for the Check text page (#26) ----------
+{
+  const A = require('../core/ask');
+  const put = (name, data) => { const p = path.join(tmp, name); fs.writeFileSync(p, data); return p; };
+  const text = A.readTextFile(put('reader-text.md', 'Remember the milk.\n'));
+  ok(!text.error && text.text === 'Remember the milk.\n' && text.name === 'reader-text.md' && text.size === 19 && text.truncated === false, 'readTextFile: a text file comes back whole, with its name and size');
+  const binary = A.readTextFile(put('reader-binary.bin', Buffer.concat([Buffer.from('no bom here'), Buffer.alloc(64)])));
+  ok(binary.error === 'binary' && binary.name === 'reader-binary.bin', 'readTextFile: a binary file is refused, with its name');
+  const big = A.readTextFile(put('reader-big.md', 'x'.repeat(A.MAX_FILE + 100)));
+  ok(!big.error && big.truncated === true && big.size === A.MAX_FILE + 100 && big.text.length === A.MAX_FILE, 'readTextFile: a file over 2 MB is cut and says so');
+  const missing = A.readTextFile(path.join(tmp, 'reader-missing.md'));
+  ok(missing.error === 'missing', 'readTextFile: a missing file says missing');
+  const empty = A.readTextFile(put('reader-empty.md', ''));
+  ok(!empty.error && empty.text === '' && empty.size === 0 && empty.truncated === false, 'readTextFile: an empty file is empty text, not binary');
+}
+
 // ---------- text hidden with HTML or CSS (#60) ----------
 {
   const A = require('../core/ask');

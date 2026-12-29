@@ -437,6 +437,7 @@ button, input, select { font: inherit; color: inherit; }
 .check-box { display: grid; gap: 10px; margin-bottom: 18px; }
 .check-box textarea { width: 100%; min-height: 200px; resize: vertical; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 12px; padding: 14px; font-family: var(--mono); font-size: 13px; line-height: 1.5; }
 .check-box textarea:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
+.check-box.drag textarea { outline: 2px dashed var(--gold); outline-offset: 1px; }
 .check-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
 .check-ok { color: var(--calm); background: var(--panel); border: 1px solid color-mix(in srgb, var(--calm) 40%, transparent); border-radius: 12px; padding: 14px 18px; }
 .check-out.alarm { border-color: color-mix(in srgb, var(--alarm) 55%, transparent); }
