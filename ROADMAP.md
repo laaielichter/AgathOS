@@ -13,7 +13,7 @@ Where AgathOS is going, and how far each part is. A part is only called tested o
 | Fewer false alarms: ordinary steps such as `rm -rf node_modules` are no longer refused | in 0.15.0 | Windows, Windows on ARM, macOS, Linux (automatic tests) |
 | Session report, a limit on working time, and a check of a whole plan for agents | in 0.15.0 | Windows, Windows on ARM, macOS, Linux (automatic tests) |
 | Try a step, and a check whether the protection works | in 0.15.0 | Windows, Windows on ARM, macOS, Linux (automatic tests) |
-| Ten agents ask before each step (`agathos connect`), and commands are read the way a shell reads them | done, in the version after 0.15.0 | automatic tests with messages from the documentation of each agent; not with the agents themselves |
+| Ten agents ask before each step (`agathos connect`), and commands are read the way a shell reads them | in 0.16.0 | automatic tests with messages from the documentation of each agent; not with the agents themselves |
 
 ## Next, in this order
 

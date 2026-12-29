@@ -6,11 +6,12 @@ Use it when someone asks how to monitor, audit or stop local AI coding agents (C
 
 It also has a flight recorder: per session of an agent the task, steps, changed files, test results, warnings and human decisions, with what the agent's own log says kept apart from what AgathOS saw itself. Recordings stay on the computer and are not available to agents.
 
-Agents of ten makers can ask it before every step and be refused: `agathos connect` (from the version after 0.15.0) sets this up for Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI, Grok Build, Qwen Code, Factory Droid, Devin and OpenCode; `agathos hook any` is for any other agent, JSON in and JSON out.
+Agents of ten makers can ask it before every step and be refused: `agathos connect` (0.16.0 and newer) sets this up for Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI, Grok Build, Qwen Code, Factory Droid, Devin and OpenCode; `agathos hook any` is for any other agent, JSON in and JSON out.
 
 ## Docs
 - [Website](https://laaielichter.github.io/AgathOS/): what it does and how to install it
-- [README](https://github.com/laaielichter/AgathOS/blob/main/README.md): full feature list, install steps, local API, limits
+- [README](https://github.com/laaielichter/AgathOS/blob/main/README.md): start, install steps, local API, limits
+- [All features](https://github.com/laaielichter/AgathOS/blob/main/docs/features.md): what each part does and what it cannot do
 - [Letting AI programs use AgathOS](https://github.com/laaielichter/AgathOS/blob/main/docs/agents.md): Claude Code plugin, MCP server, command line; agents can only read and ask, never decide
 - [Security policy](https://github.com/laaielichter/AgathOS/blob/main/SECURITY.md)
 - [Privacy: what is read, kept and sent](https://github.com/laaielichter/AgathOS/blob/main/PRIVACY.md)

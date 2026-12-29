@@ -16,7 +16,7 @@ agents become available.
 ## Refused before it happens: `agathos connect`
 
 With the ways above an agent has to think of asking. A **hook** asks for it, before every step, and the agent then holds the step back.
-This is in the version after 0.15.0; until that is out, use `node bin/agathos.js` from the repository in place of `agathos`.
+It needs version 0.16.0 or newer.
 
 ```
 npm install -g agathos-os

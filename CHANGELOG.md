@@ -1,6 +1,6 @@
 # Changelog
 
-## Not released yet
+## 0.16.0
 
 **Every agent can ask first.** Until now only Claude Code was held back before a step. Now ten agents can be, and commands are read far better.
 
@@ -12,6 +12,7 @@
 - **Fixed:** a shell tool that is called `bash`, `exec`, `Execute` or `execute_command` was not seen as a shell, so `rm -rf ~` got "allow" there.
 - **Fixed:** a step that writes a large file was too big for the app to judge.
 - **Work limits read paths in patches,** and the page says how to have more agents refused beforehand.
+- **A shorter README and a new website,** with everything AgathOS does in [docs/features.md](docs/features.md).
 
 Good to know: the hooks were made from the documentation of each maker and tested with messages in that form. The agents themselves were not run with them yet.
 

@@ -25,7 +25,7 @@ Words on this page:
 | Freeze, resume, stop | yes | yes | yes | yes | no | no | no |
 | Restore points | yes | yes | yes | yes | yes, made by hand | yes, made by hand | no |
 
-`agathos connect` is in the version after 0.15.0. How it works for each agent is in [agents.md](agents.md#refused-before-it-happens-agathos-connect).
+`agathos connect` is in 0.16.0 and newer. How it works for each agent is in [agents.md](agents.md#refused-before-it-happens-agathos-connect).
 Aider, Goose, Amp and Kiro are among the other command line agents. Cline, Roo Code and Copilot in VS Code are among the other agents inside an editor.
 Grok Bot works mostly on a computer of its maker: AgathOS sees the app here, not the work there.
 
