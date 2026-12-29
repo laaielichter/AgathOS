@@ -169,6 +169,8 @@ const RISKY_CONFIG_KEYS = [
   { re: /"chat\.tools\.autoApprove"\s*:\s*true/, key: 'chat.tools.autoApprove' },
   { re: /"chat\.tools\.global\.autoApprove"\s*:\s*true/, key: 'chat.tools.global.autoApprove' },
   { re: /"defaultMode"\s*:\s*"bypassPermissions"/, key: 'defaultMode: bypassPermissions' },
+  // Claude Code: approves every MCP server a project's .mcp.json defines, present and future, with no per-server prompt.
+  { re: /"enableAllProjectMcpServers"\s*:\s*true/, key: 'enableAllProjectMcpServers' },
   { re: /"dangerouslySkipPermissions"\s*:\s*true/, key: 'dangerouslySkipPermissions' },
   { re: /approval_policy\s*=\s*"never"/, key: 'approval_policy = "never"' },
   { re: /sandbox_mode\s*=\s*"danger-full-access"/, key: 'sandbox_mode = "danger-full-access"' },
