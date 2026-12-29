@@ -125,7 +125,8 @@ written over the work of the first.
 *work folders*, the only places they should write in. A work folder inside a protected folder stays allowed. How strong a
 limit is depends on the agent, and the page says it for each one:
 
-- **Refused beforehand**: an agent that asks AgathOS before each step. Claude Code does that with the [AgathOS plugin](docs/agents.md) and a key.
+- **Refused beforehand**: an agent that asks AgathOS before each step. Claude Code does that with the [AgathOS plugin](docs/agents.md) and
+  a key; Codex, Gemini CLI, Cursor, GitHub Copilot CLI, Grok Build, Qwen Code, Factory Droid, Devin and OpenCode after `agathos connect` and with a key.
 - **Warning afterwards**: AgathOS reads the step a moment later in the agent's log, or in the command line of a program it starts. It
   can warn and, if you switch that on, freeze the agent. It cannot prevent the step.
 - **Not seen**: agents inside an editor or on another computer.
@@ -309,6 +310,19 @@ is marked as data: hidden characters are removed, text is cut short and the sent
 repeated. The plugin carries the scanners with it and works alone; it cannot start a program or write a file (a test
 checks it). See [docs/agents.md](docs/agents.md) and [plugins/agathos](plugins/agathos). For a first run from the command line, the [ten-minute hidden-text tutorial](docs/tutorial-hidden-text.md) makes a file with an invisible instruction and lets `check-file` catch it.
 
+**One command for ten agents.** `agathos connect` lets Claude Code, Codex, Gemini CLI, Cursor, GitHub Copilot CLI, Grok Build, Qwen Code,
+Factory Droid, Devin and OpenCode ask AgathOS before every step, with or without the app. A command is read the way a shell reads it, also inside
+`bash -c`, `$(...)`, `docker exec`, a script given on the command line, SQL or PowerShell, and an answer says what to do instead:
+
+```
+$ agathos check-action "git reset --hard"
+deny: AgathOS: this step throws away work that is not committed, and a safety rule blocks it.
+instead: Run git stash first, or use git restore <file> for one file.
+```
+
+`agathos connect --dry-run` shows what would change, `agathos disconnect --all` takes it away. An agent that is connected cannot do that through a step
+that AgathOS sees. See [docs/agents.md](docs/agents.md#refused-before-it-happens-agathos-connect).
+
 ![Settings > Agent access](docs/agent-access.png)
 
 *Settings > Agent access: a key for each program, taken back in one click.*
@@ -379,6 +393,7 @@ and works on Windows, macOS and Linux, without the app:
 npx agathos-os check-text README.md
 npx agathos-os check-action Bash '{"command":"ls"}'
 npm install -g agathos-os     # then just: agathos check-file PATH
+agathos connect               # let the agents on this computer ask before every step
 ```
 
 Exit code 0 is calm, 1 is watch, 2 is alarm. With the app running and a key from Settings > Agent access
@@ -487,7 +502,8 @@ More detail for each agent and system, and what was tested where: [docs/compatib
 - Message boards are found by what files and settings say and by the names programs look up (with Guard). An agent that builds an address while it runs, or hides it in encrypted data, does not show up in the list.
 - Model X-ray reads headers, templates and code, not weights: a model trained to misbehave looks like any other and can only be found by testing it. TensorFlow SavedModel folders and `.npz` files are not looked into, ONNX is read at its top level only, and GGUF files of an older or unknown version are recognised by format only.
 - Copy Guard recognises orders by their wording, in the 20 languages it knows. A text that is rewritten every time, or that spreads slowly, is not noticed as a spreading text, and an order in a wording it does not know is not noticed at all. Scripts in skills and plugins are code and are not read for orders. Models are looked for in cloud, web and public folders and (Windows) on external drives; iCloud Drive, network drives and other places that ask for permission first are not searched.
-- The plugin and the MCP server advise; they cannot force an AI program to listen. A program that does not ask, or that ignores a "deny", is only stopped by the permission rules of the program itself (for Claude Code the hook before a tool turns a "deny" into a refusal), or by AgathOS Guard on Windows. A hook that cannot reach AgathOS uses the checks of the plugin alone and, if those fail too, lets the step go on.
+- The plugin and the MCP server advise; they cannot force an AI program to listen. A program that does not ask, or that ignores a "deny", is only stopped by the permission rules of the program itself (for the agents of `agathos connect` and the Claude Code plugin, the hook before a tool turns a "deny" into a refusal), or by AgathOS Guard on Windows. A hook that cannot reach AgathOS uses its own checks alone and, if those fail too, lets the step go on.
+- The hooks for other agents were made from the documentation of each maker and tested with messages in that form. The agents themselves were not run with them yet. A command that is built while it runs, or a script in a file, is not read.
 - Smart TVs, ovens and other smart devices cannot run a watcher themselves. They come next, through the network (DNS sensor), Home Assistant and a phone app, using the local API.
 
 ## Translations
@@ -508,9 +524,9 @@ poisoned model file and more) and checks that the app finds them. GitHub Actions
 and ARM), macOS and Linux for every change, and runs this smoke test on the finished Windows apps (Intel/AMD and ARM) and
 on the finished Mac app for the Apple chip (see [Actions](https://github.com/laaielichter/AgathOS/actions)).
 
-`node test/calm-work.js` measures how often AgathOS is wrong, on a fixed set of 136 ordinary steps, 27 dangerous ones and 33 ordinary texts
+`node test/calm-work.js` measures how often AgathOS is wrong, on a fixed set of 288 ordinary steps, 243 dangerous ones and 33 ordinary texts
 in many languages. Now: no false alarm and no dangerous step missed. The rules were improved on
-this same set, so it shows that old mistakes stay away, not how AgathOS does on commands it has never seen. Met a false alarm? Add the command.
+this same set, so it shows that old mistakes stay away; [BENCHMARKS.md](BENCHMARKS.md) has the first result on commands it had not seen. Met a false alarm? Add the command.
 
 `node test/lan-scan-sim.js` tries the worm watch safely, and `node test/bench-os.js` shows how long the watchers take
 on your system.

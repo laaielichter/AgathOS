@@ -1,6 +1,6 @@
 # AgathOS next to other tools
 
-Looked up on 27 December 2026 in the public pages linked below. Tools change: when a maker says something else today, the maker is right.
+Looked up on 27 and 29 December 2026 in the public pages linked below. Tools change: when a maker says something else today, the maker is right.
 Found a mistake about a tool? Please open an [issue](https://github.com/laaielichter/AgathOS/issues), also when it is yours.
 
 AgathOS is an app that watches the AI agents on one computer, whoever made them, and lets a person look back and step in.
@@ -13,6 +13,7 @@ It is **not a sandbox**: it cannot promise that an agent never does something. S
 | Sandbox | [Anthropic Sandbox Runtime](https://github.com/anthropic-experimental/sandbox-runtime), [Windows Sandbox](https://learn.microsoft.com/en-us/windows/security/application-security/application-isolation/windows-sandbox/), [Sandboxie](https://github.com/sandboxie-plus/Sandboxie) | The system itself holds a program inside the limits. AgathOS cannot do that | Nothing has to be started in a special way. Look back, restore points, several agents on one screen |
 | Firewall | [LuLu](https://objective-see.org/products/lulu.html), Little Snitch, [Portmaster](https://github.com/safing/portmaster), [OpenSnitch](https://github.com/evilsocket/opensnitch) | Hold back a connection before it is made and ask you | What the agent was doing at that moment, files, commands, instruction files |
 | Scanner of agents, skills and MCP servers | [Snyk Agent Scan](https://github.com/snyk/agent-scan) | More kinds of risks in MCP servers and skills, kept up to date by a company | Keeps watching after the scan, needs no account, sends nothing to a service |
+| Guard for commands of agents | [dcg](https://github.com/Dicklesworthstone/destructive_command_guard), [CC Safety Net](https://github.com/kenryu42/cc-safety-net) | Made for this one job. Both work with more agents than AgathOS (among them Amp, Antigravity and Hermes) and take your own rules, with ready sets for cloud tools. In dcg a refused command can be let through once. dcg also names a safer command | Everything else on this page: limits per folder, restore points, a stop button, checks of what tools bring in, MCP servers and models. We did not run them next to AgathOS, so we do not say who catches more |
 | Guardrails for makers | [NeMo Guardrails](https://docs.nvidia.com/nemo/guardrails/home.md), [LlamaFirewall](https://arxiv.org/abs/2505.03574), [OpenAI Agents SDK](https://openai.github.io/openai-agents-python/guardrails/) | Built into the program, so they see each prompt, answer and tool call, some with a trained model | Works for programs that you did not write |
 | Policy language | [Cedar](https://aws.amazon.com/blogs/security/why-policy-in-amazon-bedrock-agentcore-chose-cedar-for-securing-agentic-workflows/), Open Policy Agent | Exact rules that can be analysed, for a whole company | No rules to write. Two lists of folders and a few switches |
 | Flight recorder for agents | [RunWhy](https://github.com/Coratch/runwhy), [agent-flight-recorder](https://github.com/AravindKurapati/agent-flight-recorder), [Flight](https://github.com/lewisnsmith/flight), [Wake](https://github.com/zzzgydi/wake) and more | Whole sessions to search through, tokens and costs | The log of the agent next to what was seen on the disk. A stop button and limits in the same place |
@@ -33,6 +34,8 @@ looked at a limited number of tools, so that is no claim that it does not exist.
 | Portmaster | Windows, Linux | GPL-3.0 | Free core, paid extras |
 | OpenSnitch | Linux | GPL-3.0 | Asks at each new connection |
 | Snyk Agent Scan | Python, several systems | Apache-2.0 | Needs a Snyk key; names and descriptions of tools and the skills [are shared with Snyk](https://pypi.org/project/snyk-agent-scan/0.4.5/) for the check |
+| dcg | Linux, macOS, Windows | its own licence | Written in Rust; Windows through a PowerShell installer |
+| CC Safety Net | Windows, macOS, Linux | MIT | Three presets, from standard to paranoid |
 | LlamaFirewall | Python | open source | A part of it lets a second model look at the reasoning of the first |
 | NeMo Guardrails | Python | Apache-2.0 | Checks on input, dialogue, tools and output |
 | **AgathOS** | Windows, macOS; the command line also on Linux | MIT | Refuses beforehand only for agents that ask first, see [compatibility](docs/compatibility.md) |

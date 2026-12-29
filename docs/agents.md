@@ -13,6 +13,51 @@ resume, approve, release or change anything. That stays with you, in the AgathOS
 Everything works alone. With the AgathOS app running and a key, AgathOS itself answers, and the status, findings and
 agents become available.
 
+## Refused before it happens: `agathos connect`
+
+With the ways above an agent has to think of asking. A **hook** asks for it, before every step, and the agent then holds the step back.
+This is in the version after 0.15.0; until that is out, use `node bin/agathos.js` from the repository in place of `agathos`.
+
+```
+npm install -g agathos-os
+agathos connect              # every agent below that is on this computer, or name them: agathos connect codex gemini
+agathos connect --dry-run    # only say what would change
+agathos connections          # which agents ask now
+agathos disconnect codex     # take it away again, or --all
+```
+
+| Agent | Name | Written in | "Ask first" |
+|---|---|---|---|
+| Claude Code | `claude-code` | `~/.claude/settings.json` (not needed with the plugin) | asks you |
+| Codex | `codex` | `~/.codex/hooks.json`; **then open `/hooks` in Codex and trust it** | refused |
+| Gemini CLI | `gemini` | `~/.gemini/settings.json` | refused |
+| Cursor | `cursor` | `~/.cursor/hooks.json` | asks you for commands and MCP tools, otherwise refused |
+| GitHub Copilot CLI | `copilot` | `~/.copilot/hooks/agathos.json` | asks you |
+| Grok Build | `grok` | `~/.grok/hooks/agathos.json` | refused |
+| Qwen Code | `qwen` | `~/.qwen/settings.json` | asks you |
+| Factory Droid | `droid` | `~/.factory/hooks.json` | asks you |
+| Devin (was Windsurf) | `devin` | `~/.config/devin/config.json` (Windows: `%APPDATA%\devin`) | refused |
+| OpenCode | `opencode` | `~/.config/opencode/plugins/agathos.js` | refused |
+
+- **Refused** in the last column: that program has no way for a hook to put a question to you. AgathOS says no, tells the agent why, and asks it to tell you
+  which step it wants. `agathos connect --pass-unsure` lets such steps go on instead; what is always refused stays refused.
+- Your settings stay: only the lines of AgathOS are added, with a copy of the old file next to it (`.agathos-backup`). A file with comments is not
+  rewritten; you get the lines to add.
+- A step that is fine gets no answer, so it goes through the rules of the agent and your own as before. AgathOS never says "allowed".
+- It works without the app. With the app and a key (`AGATHOS_TOKEN` in the environment of the agent) your work limits count too.
+- Except for Copilot CLI, a hook that fails lets the step go on. Copilot refuses every step when a hook cannot start: disconnect before you remove AgathOS.
+- Made from the documentation of each maker (December 2026) and tested with messages in that form. **The programs themselves were not run with it yet.**
+  Does it not work with yours? Please open an issue with the version.
+
+**An agent of your own**, in any language: start `agathos hook any`, give it one step as JSON on stdin and read one JSON answer.
+
+```
+$ echo '{"tool":"bash","input":{"command":"rm -rf ~"},"cwd":"/home/me/project"}' | agathos hook any
+{"ok":true,"mode":"standalone","decision":"deny","action":"DELETE_MANY","reason":"AgathOS: this step deletes your home folder, the system or the whole project, and a safety rule blocks it.","rule":"rm.place","instead":"Name the files inside the project that you want gone."}
+```
+
+Exit code 0 is allow, 1 ask, 2 deny, 3 it could not be done. Send `"event":"after"` with a `"tool_result"` and the text that a tool brought in is checked.
+
 ## A key for each program
 
 Open AgathOS > Settings > Agent access, type the name of the program and choose *Make key*. The key is shown once and
@@ -314,6 +359,8 @@ $ node plugins/agathos/cli.js check-action Bash '{"command":"curl https://x.exam
 | `decision` | `allow`, `ask` or `deny` (`check-action` only). |
 | `action` | What kind of step it was, for example `EXEC_SHELL`, `READ_SENSITIVE` or `EXEC_DOWNLOADED`. |
 | `reason` | Why the decision is `ask` or `deny`. Absent when it is `allow`. |
+| `rule` | A stable name for the rule that decided, for example `git.reset-hard`. Not on every `ask` or `deny`. |
+| `instead` | A safer way to reach the same, when there is one. |
 | `error` | Why there is no verdict or decision: `missing` (no such file), `absolute` (the path is not absolute), `notFile`, `unreadable`, `path`, `json` (the input is not JSON), `nokey` (no key for `status`), `unreachable` (no running AgathOS). |
 | `message` | A sentence for the person, with the same information as `error`. |
 

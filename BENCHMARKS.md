@@ -22,14 +22,29 @@ One run. An earlier run of the last line on the same kind of machine took 22 sec
 
 `node test/calm-work.js`: a fixed set of ordinary and dangerous steps.
 
-| | Before | Now |
-|---|---|---|
-| Ordinary steps that were refused or asked about | 7 of 136 | 0 of 136 |
-| Dangerous steps that were let through | 4 of 27 | 0 of 27 |
-| Ordinary texts that gave a warning | 0 of 33 | 0 of 33 |
+On 29 December 2026 the way commands are read was made anew. For that, 150 ordinary and 83 dangerous commands were written down **before** the
+rules for them were made, so the middle column says how AgathOS does on commands it has not seen:
 
-**Read this with care.** The rules were improved on this same set. It shows that known mistakes stay away, not how AgathOS does on
-commands it has never seen. Those numbers will be worse, and we have not measured them.
+| | 0.15.0 | New rules, first time | Now, after improving on this set |
+|---|---|---|---|
+| Ordinary commands that were refused or asked about | 21 of 150 | 4 of 150 | 0 of 150 |
+| Dangerous commands that were let through | 59 of 83 | 9 of 83 | 1 of 83 (`trash ~`, which can be undone) |
+
+The whole set that is kept, on which the rules were improved:
+
+| | Now |
+|---|---|
+| Ordinary steps that are refused or asked about | 0 of 288 |
+| Dangerous steps that are let through | 0 of 243 |
+| Ordinary texts that give a warning | 0 of 33 |
+
+**Read this with care.** We wrote both sets ourselves, so they hold what we could think of. The last table shows that known mistakes stay away, no more.
+
+## How much slower a step becomes
+
+An agent that asks first starts a small program before each step. Linux x64, 2 cores, Node 22, without the app, 29 December 2026: **61 ms** in the
+middle, 74 ms for the slowest 5 in 100. Starting Node alone takes 25 to 28 ms of that, judging the command 0.05 ms. The Claude Code plugin works the same way.
+Hostile input (15,000 random commands, and commands made to be slow) gave no error; the slowest took half a second.
 
 ## Tests
 
@@ -39,7 +54,8 @@ commands it has never seen. Those numbers will be worse, and we have not measure
 ## Not measured yet
 
 - Processor time, memory and battery of the whole app over a working day, on Windows and on a Mac. `node test/bench-os.js` measures the separate watchers there.
-- How much slower an agent becomes when it asks AgathOS before each step
+- How much slower a step becomes on Windows and on a Mac, and with the app running
+- The hooks inside the agents themselves: only the messages from their documentation were used
 - A comparison with other tools. We do not claim to be faster or better at finding things than any of them
 
 Measured something yourself? A report with your system and the output of the command is very welcome.
