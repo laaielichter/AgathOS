@@ -870,6 +870,21 @@ const mcpScan = inv.scanMcp({ state: { approvals: {} } }, fsr2.projectMcp);
 ok(mcpScan.some((s) => s.name === 'gm' && s.app === 'Project repo'), 'scanMcp lists the .gemini server with the app Project <name>');
 ok(mcpScan.some((s) => s.name === 'qw' && s.app === 'Project repo'), 'scanMcp lists the .qwen server with the app Project <name>');
 
+// ---------- Claude Code enableAllProjectMcpServers (#9) ----------
+{
+  const claudeSettings = (txt) => inv.scanConfigText(path.join(tmp, 'x', '.claude', 'settings.json'), txt, 'Project');
+  const on = claudeSettings(JSON.stringify({ enableAllProjectMcpServers: true }));
+  ok(on && on.state === 'alarm' && on.reasons.some((r) => r.key === 'config.autoApprove' && r.params.key === 'enableAllProjectMcpServers'),
+    'claude: enableAllProjectMcpServers true warns (#9)');
+  ok(!claudeSettings(JSON.stringify({ enableAllProjectMcpServers: false })), 'claude: enableAllProjectMcpServers false stays quiet (#9)');
+  ok(!claudeSettings(JSON.stringify({ enabledMcpjsonServers: ['one-server'] })), 'claude: approving named MCP servers only stays quiet (#9)');
+  fs.mkdirSync(path.join(projDir, '.claude'), { recursive: true });
+  fs.writeFileSync(path.join(projDir, '.claude', 'settings.json'), JSON.stringify({ enableAllProjectMcpServers: true }));
+  const fsr3 = inv.scanFiles([path.join(tmp, 'Documents')], { state: { ignored: {} } });
+  ok(fsr3.configs.some((c) => c.path.endsWith(path.join('.claude', 'settings.json')) && c.reasons.some((r) => r.key === 'config.autoApprove' && r.params.key === 'enableAllProjectMcpServers')),
+    'claude: a project .claude/settings.json approving all its MCP servers is reported (#9)');
+}
+
 // ---------- global instruction files in the agent's home folder (#19) ----------
 {
   const claudeMd = path.join(tmp, '.claude', 'CLAUDE.md');
