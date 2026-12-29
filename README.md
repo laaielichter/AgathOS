@@ -127,6 +127,7 @@ and works on Windows, macOS and Linux, without the app:
 
 ```
 npx agathos-os check-text README.md
+npx agathos-os check-folder PATH   # a whole repository, before an agent works in it
 npx agathos-os check-action Bash '{"command":"ls"}'
 npm install -g agathos-os     # then just: agathos check-file PATH
 agathos connect               # let the agents on this computer ask before every step

@@ -99,6 +99,12 @@ function create(env = process.env, { timeout } = {}) {
     port: cfg.port,
     checkText: (text, source) => either(() => api('POST', '/v1/check-text', { text, source }), () => Ask.checkText(text, { file: source })),
     checkFile: (p) => either(() => api('POST', '/v1/check-file', { path: p }), () => Ask.checkFile(p)),
+    // A whole folder (#24) is checked here alone, also with a key: it needs
+    // nothing from the app's state, and there is no route for it in api.js.
+    checkFolder: async (p) => {
+      const l = Ask.checkFolder(p);
+      return l.ok === false ? { ...clean(l), mode: 'standalone' } : done('standalone', l);
+    },
     checkAction: async (tool, input, cwd, agent, { hook } = {}) => {
       const r = await api('POST', '/v1/check', { agent, tool, input: withoutText(input), cwd, ...(hook ? { hook: true } : {}) });
       const own = Ask.checkAction({ tool, input, cwd });

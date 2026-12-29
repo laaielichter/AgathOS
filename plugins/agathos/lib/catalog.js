@@ -203,6 +203,23 @@ const SKILL_DIRS = ['%USERPROFILE%\\.claude\\skills', '%USERPROFILE%\\.openclaw\
   '%USERPROFILE%\\.codex\\skills', '%USERPROFILE%\\.claude\\plugins', '%GROK_HOME%\\skills', '%GROK_HOME%\\plugins',
   '%USERPROFILE%\\.openclaw\\workspace\\skills', '%USERPROFILE%\\.clawdbot\\skills', '%USERPROFILE%\\.moltbot\\skills'];
 
+// Which files in a folder are instruction files, and which are project MCP
+// files. These live here, next to the lists they use, because inventory.js is
+// not in the plugin and check-folder (#24) needs them there too.
+function isInstructionFile(full, name) {
+  const n = String(name).toLowerCase();
+  if (INSTRUCTION_FILES.has(n)) return true;
+  if (INSTRUCTION_DIR_HINTS.some((re) => re.test(full)) && /\.(md|mdc|txt|json|ya?ml)$/i.test(n)) return true;
+  return false;
+}
+
+// Project-level MCP files: .cursor/mcp.json, .vscode/mcp.json, .kiro/settings/mcp.json, .grok/settings.json, .gemini/settings.json …
+function isProjectMcp(f) {
+  return /[\\/]\.(cursor|vscode|kiro[\\/]settings|roo|trae|windsurf|factory|kimi)[\\/]mcp\.json$/i.test(f) ||
+    /[\\/]\.grok[\\/](settings\.json|config\.toml)$/i.test(f) ||
+    /[\\/]\.(gemini|qwen)[\\/]settings\.json$/i.test(f) || /[\\/](opencode|crush)\.json$/i.test(f);
+}
+
 // ---------- Local AI servers ----------
 const AI_PORTS = {
   11434: 'Ollama', 1234: 'LM Studio', 8080: 'Open WebUI / llama.cpp', 3000: 'Open WebUI', 18789: 'OpenClaw',
@@ -595,6 +612,6 @@ const INJECTION_PHRASES = [
 
 module.exports = {
   AI_PROVIDER_HOSTS, AGENTS, NORMAL_LAUNCHERS, MCP_CONFIGS, RISKY_CONFIG_KEYS, BASE_URL_VARS, OFFICIAL_HOSTS, INSTRUCTION_FILES,
-  INSTRUCTION_DIR_HINTS, SKILL_DIRS, AI_PORTS, AI_SERVER_PROCS, KNOWN_BAD_PACKAGES, MIN_VERSIONS, DANGEROUS_FLAGS,
+  INSTRUCTION_DIR_HINTS, SKILL_DIRS, isInstructionFile, isProjectMcp, AI_PORTS, AI_SERVER_PROCS, KNOWN_BAD_PACKAGES, MIN_VERSIONS, DANGEROUS_FLAGS,
   SENSITIVE_PATHS, COMMAND_RULES, ACTIONS, LABEL_OF, CHAINS, HARD_FLOOR, INJECTION_PHRASES, MODEL_REF_RE, AGENT_HOME_RE,
 };
