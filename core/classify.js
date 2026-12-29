@@ -203,6 +203,8 @@ function classifyCommand(cmd) {
 function riskOf(name, input) {
   const i = input && typeof input === 'object' ? input : {};
   if (isShellTool(name)) { const h = inspectCommand(commandOf(i)); return (h && h[0]) || null; }
+  const n = String(name || '');
+  if (/^(?:Write|Edit|MultiEdit)$|write|edit|create_file|replace|patch/i.test(n) && filesOf(i).some((f) => CMD.SSH_DOOR.test(f))) { const [level, , what, instead] = CMD.RULES['ssh.access']; return { id: 'ssh.access', level, what, instead }; }
   for (const k of ['sql', 'query', 'statement', 'queries', 'statements']) {
     const t = Array.isArray(i[k]) ? i[k].filter((x) => typeof x === 'string').join(';') : i[k];
     if (typeof t === 'string' && CMD.sqlRisk(t)) { const [level, , what, instead] = CMD.RULES['db.delete']; return { id: 'db.delete', level, what, instead }; }

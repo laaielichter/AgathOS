@@ -8,7 +8,7 @@
 - **`agathos hook any`** does the same for an agent of your own: one step as JSON in, one answer as JSON out.
 - **Commands are read the way a shell reads them,** also inside `bash -c`, `$(...)`, `docker exec`, code on the command line, SQL and PowerShell. Of 83 dangerous commands AgathOS had not seen, 0.15.0 let 59 through and the new rules 9 the first time. Of 150 ordinary ones it stopped 21, now 4 the first time. See [BENCHMARKS.md](BENCHMARKS.md).
 - **An answer says what to do instead,** such as `git stash` before `git reset --hard`, and has the name of the rule.
-- **Asked about first from now on:** skipping commit checks with `--no-verify`, and adding a file with keys to Git.
+- **Asked about first from now on:** a file tool that writes in `~/.ssh/authorized_keys`, skipping commit checks with `--no-verify`, and adding a file with keys to Git.
 - **Fixed:** a shell tool that is called `bash`, `exec`, `Execute` or `execute_command` was not seen as a shell, so `rm -rf ~` got "allow" there.
 - **Fixed:** a step that writes a large file was too big for the app to judge.
 - **Work limits read paths in patches,** and the page says how to have more agents refused beforehand.

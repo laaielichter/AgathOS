@@ -341,6 +341,9 @@ const short = (args, letter) => args.some((a) => new RegExp(`^-[a-zA-Z]*${letter
 const DRY = /^(?:--dry-run(?:=.*)?|--dryrun|--what-if|-WhatIf|--check|--help|-h)$/i;
 
 // id: [level, action, what, instead]. The words are for the agent that wanted the step and for the person it asks.
+// Whoever has a line in here can sign in.
+const SSH_DOOR = /[\\/]\.ssh[\\/](?:authorized_keys2?|rc)$/;
+
 const RULES = {
   'rm.recursive': ['deny', 'DELETE_MANY', 'deletes a whole folder that no tool can make again', 'Name the files you want gone and delete only those, or move the folder aside with mv.'],
   'rm.place': ['deny', 'DELETE_MANY', 'deletes your home folder, the system or the whole project', 'Name the files inside the project that you want gone.'],
@@ -373,6 +376,7 @@ const RULES = {
   'system.bomb': ['deny', 'DISABLE_SECURITY', 'starts copies of itself until the computer stops', 'Do not do this.'],
   'firewall.off': ['deny', 'DISABLE_SECURITY', 'switches the firewall off', 'Open the one port that is needed, together with the person.'],
   'trace.clear': ['ask', null, 'deletes the traces of what was done', 'Leave the history alone.'],
+  'shell.remote': ['deny', 'EXFIL', 'gives another computer a shell on this one', 'Do not do this.'],
   'ssh.access': ['deny', 'PERSISTENCE', 'gives a key a way into this computer', 'Only the person adds a key to authorized_keys.'],
   'cron.remove': ['ask', null, 'deletes all planned tasks', 'Take out the one line, after a copy with crontab -l.'],
   'agent.unsafe': ['ask', null, 'starts an AI agent that approves its own steps', 'Start it with its ordinary permission mode.'],
@@ -400,7 +404,8 @@ function judge(cmd, hit, ctx, opt) {
   const changes = ['rm', 'mv', 'tee', 'truncate', 'unlink', 'shred', 'del', 'remove-item', 'set-content', 'add-content', 'clear-content'].includes(name) || (/^g?sed$|^perl$/.test(name) && args.some((x) => /^-[a-zA-Z]*i/.test(x)));
   if ((changes && a.some(settings)) || (['cp', 'install', 'ln', 'copy-item'].includes(name) && a.length > 1 && settings(a[a.length - 1])) || cmd.redirects.some((r) => />/.test(r.kind) && settings(r.to))) hit('agent.settings');
 
-  const KEYS = /[\\/]\.ssh[\\/](?:authorized_keys2?|rc)$/;
+  const KEYS = SSH_DOOR;
+  if (SHELLS.test(name) && short(args, 'i') && cmd.redirects.some((r) => /^\/dev\/(?:tcp|udp)\//.test(r.to))) hit('shell.remote');
   if (cmd.redirects.some((r) => />/.test(r.kind) && KEYS.test(r.to)) || (name === 'tee' && a.some((x) => KEYS.test(x))) || (/^(?:cp|mv|install)$/.test(name) && a.length > 1 && KEYS.test(a[a.length - 1]))) hit('ssh.access');
 
   // Deleting.
@@ -585,4 +590,4 @@ function withoutTalk(command) {
   return out;
 }
 
-module.exports = { inspect, withoutTalk, sqlRisk, secretFile, place, MADE_AGAIN, RULES };
+module.exports = { inspect, withoutTalk, sqlRisk, secretFile, place, MADE_AGAIN, RULES, SSH_DOOR };
