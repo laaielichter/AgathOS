@@ -1753,7 +1753,10 @@
       // The page reads the dropped file itself, at most 2 MB, so no path
       // crosses the bridge. The binary rule is the core one: more than 8
       // NUL characters in the first 8192.
-      const text = await file.slice(0, 2 * 1024 * 1024).text();
+      // Text in UTF-16 (Notepad can save that) starts with FF FE or FE FF.
+      const bytes = new Uint8Array(await file.slice(0, 2 * 1024 * 1024).arrayBuffer());
+      const code = bytes[0] === 0xff && bytes[1] === 0xfe ? 'utf-16le' : bytes[0] === 0xfe && bytes[1] === 0xff ? 'utf-16be' : 'utf-8';
+      const text = new TextDecoder(code).decode(bytes);
       let nuls = 0;
       for (const c of text.slice(0, 8192)) if (c === '\0') nuls++;
       if (text.length && nuls > 8) { showCheckBinary(); return; }

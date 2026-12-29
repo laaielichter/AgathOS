@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.17.0
+
+**Check a whole folder, or a file, before an agent reads it.** Both new checks were built by @Jagadeesh5045. Thank you!
+
+- **`agathos check-folder PATH`** checks the instruction files, MCP files, `package.json` files and GitHub workflows of a whole project, before an agent works in it. Agents can ask the same with `agathos_check_folder`. Thanks to @Jagadeesh5045! (#24, #124)
+- **Open a file, or drop one, on the Check text page.** AgathOS reads it and shows what is hidden in it, in all 20 languages. Thanks to @Jagadeesh5045! (#26, #123)
+- **See it work:** the README and the website show what AgathOS answers to four commands. `node scripts/make-demo.js` makes that recording again from real answers.
+
 ## 0.16.0
 
 **Every agent can ask first.** Until now only Claude Code was held back before a step. Now ten agents can be, and commands are read far better.
