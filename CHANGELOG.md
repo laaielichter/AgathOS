@@ -2,10 +2,11 @@
 
 ## 0.17.0
 
-**Check a whole folder, or a file, before an agent reads it.** Both new checks were built by @Jagadeesh5045. Thank you!
+**Check a whole folder, or a file, before an agent reads it.** Three parts of this version were built by @Jagadeesh5045. Thank you!
 
 - **`agathos check-folder PATH`** checks the instruction files, MCP files, `package.json` files and GitHub workflows of a whole project, before an agent works in it. Agents can ask the same with `agathos_check_folder`. Thanks to @Jagadeesh5045! (#24, #124)
 - **Open a file, or drop one, on the Check text page.** AgathOS reads it and shows what is hidden in it, in all 20 languages. Thanks to @Jagadeesh5045! (#26, #123)
+- **A warning when `enableAllProjectMcpServers` is on.** With that setting of Claude Code a project can approve its own MCP servers. Found, described and built by @Jagadeesh5045, thank you! (#9, #139)
 - **New versions reach you at once.** The installers, the GitHub release and the MCP Registry now follow a new version by themselves.
 - **See it work:** the README and the website show what AgathOS answers to four commands. `node scripts/make-demo.js` makes that recording again from real answers.
 
