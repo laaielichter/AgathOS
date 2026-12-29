@@ -54,7 +54,12 @@ jobs:
         if: steps.gate.outputs.publish == 'true'
         run: |
           version=$(node -p 'require("./package.json").version')
-          published=$(npm view "agathos-os@${version}" version 2>/dev/null || true)
+          # npm can take some minutes to show a version that was just published.
+          for i in $(seq 1 20); do
+            published=$(npm view "agathos-os@${version}" version --prefer-online 2>/dev/null || true)
+            if [ "${published}" = "${version}" ]; then break; fi
+            echo "npm does not show ${version} yet (${i})"; sleep 30
+          done
           if [ "${published}" != "${version}" ]; then
             echo "agathos-os@${version} is not on npm yet. Run npm publish first."; exit 1
           fi
