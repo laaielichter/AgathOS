@@ -1,7 +1,7 @@
 {
   "name": "agathos-os",
   "productName": "AgathOS",
-  "version": "0.17.0",
+  "version": "0.17.1",
   "mcpName": "io.github.laaielichter/agathos",
   "description": "Security for local AI agents: lets Claude Code, Codex, Gemini CLI, Cursor, Copilot and more ask before a dangerous step, and finds hidden instructions and poisoned MCP servers.",
   "keywords": [
