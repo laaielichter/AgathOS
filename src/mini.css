@@ -38,3 +38,10 @@ body.mini { overflow: hidden; display: flex; flex-direction: column; height: 100
 .mini-foot { padding: 10px 16px 14px; border-top: 1px solid var(--line); }
 .mini-open { width: 100%; }
 .mini-head .mini-x { position: static; width: 28px; height: 28px; font-size: 20px; -webkit-app-region: no-drag; }
+
+/* Forced colours: the mini pop-up keeps system borders and labels on its own controls. */
+@media (forced-colors: active) {
+  .mini-agent-btn { border: 1px solid ButtonText; background: ButtonFace; color: ButtonText; }
+  .mini-status.watch { color: GrayText; }
+  .mini-status.alarm { color: CanvasText; }
+}

@@ -597,3 +597,67 @@ dialog.modal { position: fixed; }
 .try-input { flex: 1 1 260px; min-width: 0; background: var(--bg); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font-family: var(--mono); font-size: 13px; }
 .try-input:focus { outline: 2px solid var(--gold); outline-offset: 1px; }
 .try-out { display: grid; grid-template-columns: 14px 1fr; gap: 14px; align-items: start; padding: 6px 0; }
+
+/* ---------- Windows / high-contrast themes (forced colours) ----------
+   A contrast theme paints its own palette over backgrounds and borders, so the custom
+   calm/watch/alarm colours can disappear. In forced-colors mode the controls keep a
+   system-palette border and label, the focus ring stays in the Highlight colour, and
+   each state reads apart by shape and outline rather than by colour alone. */
+@media (forced-colors: active) {
+  html, body { background: Canvas; color: CanvasText; }
+
+  /* Every button and input keeps a visible system border and label. */
+  button, .seg-btn, .tab, .btn-small, .btn-ghost, .btn-primary, .switch,
+  .lang-select, select, input, textarea, .mon-chip, .live-pill {
+    border: 1px solid ButtonText;
+    color: ButtonText;
+    background: ButtonFace;
+  }
+  .btn-primary, .btn-small.fix, .seg-btn.is-active, .tab.is-active {
+    background: Highlight;
+    color: HighlightText;
+  }
+
+  /* The focus ring stays legible against the system contrast palette. */
+  :focus-visible,
+  .try-input:focus,
+  .check-box textarea:focus,
+  .try-input:focus-visible,
+  .check-box textarea:focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  /* State dots: calm = solid, watch = outlined, alarm = outlined with a Highlight ring,
+     pending = greyed out. The three states stay distinguishable without colour. */
+  .dot, .live-dot, .panic-dot, .tri-light::before, .upd-dot { background: CanvasText; }
+  .dot.watch { background: transparent; border: 1px solid CanvasText; }
+  .dot.alarm { background: CanvasText; border: 1px solid CanvasText; box-shadow: 0 0 0 3px Canvas; }
+  .dot.pending, .seg-w.pending, .live-dot:not(.is-live) { background: GrayText; }
+
+  /* Ring arcs (SVG) take the system ink; the alarm arc keeps a Highlight outline. */
+  .ring-arc, .ring-ripple { stroke: CanvasText; }
+  .ring-arc.watch { stroke: GrayText; }
+  .ring-arc.alarm { stroke: CanvasText; outline: 1px solid Highlight; }
+  .ring-arc.pending { stroke: GrayText; }
+
+  /* Meter bars are plain boxes: take the system ink; alarm keeps a Highlight outline. */
+  .meter-fill, .seg-w { background: CanvasText; }
+  .meter-fill.watch, .seg-w.watch { background: GrayText; }
+  .meter-fill.alarm, .seg-w.alarm { background: CanvasText; outline: 1px solid Highlight; }
+
+  /* Switches: track and knob keep a system border so the on/off state reads. */
+  .switch { background: ButtonFace; border: 1px solid ButtonText; }
+  .switch::after { background: ButtonText; }
+  .switch[aria-checked="true"] { background: Highlight; }
+  .switch[aria-checked="true"]::after { background: HighlightText; }
+
+  /* Links keep the system link colour. */
+  .link, .nav-item, .mon-chip.is-on { color: LinkText; }
+
+  /* Panels and cards keep a visible hairline between surface and background. */
+  .panel, .live-card, .card, .box, .set-group, .rows, .modal, .seg {
+    border-color: ButtonText;
+    background: Canvas;
+  }
+}
