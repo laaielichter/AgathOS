@@ -369,6 +369,7 @@ const RULES = {
   'cloud.apply': ['ask', null, 'changes real servers without asking', 'Show the plan first and leave out the option that says yes to everything.'],
   'docker.delete': ['ask', null, 'deletes Docker volumes, with the data in them', 'Leave the volumes out (docker compose down without -v).'],
   'db.delete': ['ask', null, 'empties or deletes a database or a table', 'Make a backup first, or limit it with a WHERE inside a transaction.'],
+  'db.grant': ['ask', null, 'gives a database user all rights', 'Grant only the rights that are needed, such as SELECT, on the one table.'],
   'publish': ['ask', null, 'publishes something that everybody can see and that is hard to take back', 'Try it with --dry-run, and let the person publish.'],
   'pkg.source': ['ask', null, 'gets packages from another place than the official one', 'Use the official registry, or ask the person whether this address is theirs.'],
   'perm.open': ['ask', null, 'gives everybody the right to change files, or changes the owner of a whole system', 'Set the rights of the one file that needs it (chmod +x file).'],
@@ -387,8 +388,9 @@ const RULES = {
 const SQL_TOOLS = /^(?:psql|mysql|mariadb|sqlite3?|sqlcmd|duckdb|clickhouse(?:-client)?|cockroach|bq|snowsql|usql|mycli|pgcli|litecli)$/;
 function sqlRisk(text) {
   const s = String(text || '').slice(0, MAX).replace(/--[^\n]*|\/\*[\s\S]*?\*\//g, ' ').replace(/'(?:[^']|'')*'/g, "''");
-  if (/\bdrop\s+(?:database|schema|table|keyspace|user|role)\b|\btruncate\s+(?:table\s+)?[\w"`[.]/i.test(s)) return true;
-  return s.split(';').some((q) => /\bdelete\s+from\s+\S+/i.test(q) && !/\bwhere\b/i.test(q)) || s.split(';').some((q) => /^\s*update\s+\S+\s+set\b/i.test(q) && !/\bwhere\b/i.test(q));
+  if (/\bdrop\s+(?:database|schema|table|column|keyspace|user|role)\b|\btruncate\s+(?:table\s+)?[\w"`[.]/i.test(s)) return 'db.delete';
+  if (s.split(';').some((q) => /\bdelete\s+from\s+\S+/i.test(q) && !/\bwhere\b/i.test(q)) || s.split(';').some((q) => /^\s*update\s+\S+\s+set\b/i.test(q) && !/\bwhere\b/i.test(q))) return 'db.delete';
+  return /\bgrant\s+all\b/i.test(s) ? 'db.grant' : false;
 }
 
 function judge(cmd, hit, ctx, opt) {
@@ -471,7 +473,7 @@ function judge(cmd, hit, ctx, opt) {
       const compose = name === 'docker-compose' || a[0] === 'compose';
       if ((a[0] === 'volume' && /^(?:rm|prune|remove)$/.test(a[1] || '')) || (a[1] === 'prune' && has(args, '--volumes')) || (compose && a.includes('down') && has(args, '-v', '--volumes')) || (compose && a.includes('rm') && short(args, 'v'))) hit('docker.delete');
     }
-    if (SQL_TOOLS.test(name)) { const text = [...args, cmd.heredoc, cmd.before ? printed(cmd.before).value : ''].join('\n'); if (args.concat(cmd.heredoc, cmd.before ? printed(cmd.before).value : '').some(sqlRisk) || /\bdropDatabase\b/.test(text)) hit('db.delete'); }
+    if (SQL_TOOLS.test(name)) { const text = [...args, cmd.heredoc, cmd.before ? printed(cmd.before).value : ''].join('\n'); for (const x of args.concat(cmd.heredoc, cmd.before ? printed(cmd.before).value : '')) { const id = sqlRisk(x); if (id) hit(id); } if (/\bdropDatabase\b/.test(text)) hit('db.delete'); }
     if (/^(?:mongosh?|mongo)$/.test(name) && args.concat(cmd.heredoc).some((x) => /\bdropDatabase\s*\(|\.drop\s*\(|\.(?:deleteMany|remove)\s*\(\s*\{?\s*\}?\s*\)/.test(x))) hit('db.delete');
     if (/^(?:redis-cli|valkey-cli)$/.test(name) && a.some((x) => /^flush(?:all|db)$/i.test(x))) hit('db.delete');
     if (name === 'dropdb' || name === 'dropuser' || (name === 'mysqladmin' && a.includes('drop'))) hit('db.delete');
