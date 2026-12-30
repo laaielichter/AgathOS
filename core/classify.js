@@ -207,7 +207,7 @@ function riskOf(name, input) {
   if (/^(?:Write|Edit|MultiEdit)$|write|edit|create_file|replace|patch/i.test(n) && filesOf(i).some((f) => CMD.SSH_DOOR.test(f))) { const [level, , what, instead] = CMD.RULES['ssh.access']; return { id: 'ssh.access', level, what, instead }; }
   for (const k of ['sql', 'query', 'statement', 'queries', 'statements']) {
     const t = Array.isArray(i[k]) ? i[k].filter((x) => typeof x === 'string').join(';') : i[k];
-    if (typeof t === 'string' && CMD.sqlRisk(t)) { const [level, , what, instead] = CMD.RULES['db.delete']; return { id: 'db.delete', level, what, instead }; }
+    const id = typeof t === 'string' && CMD.sqlRisk(t); if (id) { const [level, , what, instead] = CMD.RULES[id]; return { id, level, what, instead }; }
   }
   return null;
 }
