@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.17.1
+
+- **AgathOS asks before SQL that drops a column or grants all rights.** `ALTER TABLE ... DROP COLUMN` and `GRANT ALL` now ask first, in a command and in a database tool. `ADD COLUMN` and `GRANT SELECT` still go straight through. Thanks to @bh00t! (#151, #226)
+
 ## 0.17.0
 
 **Check a whole folder, or a file, before an agent reads it.** Three parts of this version were built by @Jagadeesh5045. Thank you!
