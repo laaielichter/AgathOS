@@ -262,7 +262,7 @@ const SENSITIVE_PATHS = [
   /[\\/]\.ssh[\\/]/i, /[\\/]\.aws[\\/]credentials/i, /[\\/]\.gnupg[\\/]/i, /[\\/]\.kube[\\/]config/i, /[\\/]\.docker[\\/]config\.json/i,
   /[\\/]\.npmrc$/i, /[\\/]\.pypirc$/i, /[\\/]\.git-credentials$/i, /[\\/]\.netrc$/i, /\.env(\.[a-z]+)?$/i, /[\\/]\.config[\\/]gh[\\/]hosts\.yml/i,
   /google[\\/]chrome[\\/]user data/i, /microsoft[\\/]edge[\\/]user data/i, /mozilla[\\/]firefox[\\/]profiles/i, /brave-browser[\\/]user data/i,
-  /login data/i, /[\\/]cookies$/i, /wallet/i, /metamask/i, /exodus/i, /electrum/i, /phantom/i, /keepass|\.kdbx$/i, /1password|bitwarden/i,
+  /login data/i, /[\\/](?:user data|profiles?)[\\/][^\\/]+[\\/]cookies$/i, /[\\/]cookies\.sqlite3?$/i, /wallet(?!\.(?:[cm]?[jt]sx?|py|go|rs|java|kt|cs|cpp|[ch]|rb|php|swift|sol|md|css|html|vue|svelte|json|ya?ml|toml|txt|test|spec)\b)/i, /metamask/i, /exodus/i, /electrum/i, /phantom/i, /keepass|\.kdbx$/i, /1password|bitwarden/i,
   /[\\/]microsoft[\\/]credentials[\\/]/i, /[\\/]microsoft[\\/]protect[\\/]/i, /\/library\/keychains\//i,
   /application support\/(google\/chrome|bravesoftware|firefox|microsoft edge|arc)\//i, /\/library\/cookies\//i, /id_rsa|id_ed25519|id_ecdsa/i, /\.pem$|\.pfx$|\.p12$|\.key$/i,
 ];
