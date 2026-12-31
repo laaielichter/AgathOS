@@ -597,6 +597,27 @@ ok(K.dangerousFlags('claude --dangerously-skip-permissions -p "x"').length === 1
 }
 ok(K.classifyTool('WebFetch', { url: 'https://x' }) === 'READ_UNTRUSTED', 'WebFetch is untrusted input');
 ok(K.classifyTool('Read', { file_path: 'C:/Users/a/.aws/credentials' }) === 'READ_SENSITIVE', 'Read credentials is private');
+// #133: a source file named wallet.ts or cookies inside a project is not a private wallet or browser profile.
+{
+  const sourceFiles = [
+    '/home/me/p/wallet.ts',
+    '/home/me/p/src/cookies',
+    '/home/me/p/src/wallet.test.ts',
+    'C:/Users/a/proj/src/cookies.js',
+  ];
+  for (const file of sourceFiles) {
+    ok(K.classifyTool('Read', { file_path: file }) === 'READ_FILE', '#133: source file stays allow: ' + file);
+  }
+  const privateFiles = [
+    'C:/Users/a/AppData/Local/Google/Chrome/User Data/Default/Cookies',
+    '/home/me/.mozilla/firefox/abc.default-release/cookies.sqlite',
+    '/home/me/.wallet/data/keys.json',
+    '/Users/a/Library/Application Support/Electrum/wallets/default_wallet',
+  ];
+  for (const file of privateFiles) {
+    ok(K.classifyTool('Read', { file_path: file }) === 'READ_SENSITIVE', '#133: real wallet or browser file stays ask: ' + file);
+  }
+}
 ok(K.classifyTool('Edit', { file_path: 'C:/Users/a/.cursor/mcp.json' }) === 'MCP_CONFIG_CHANGE', 'editing mcp.json is a config change');
 // #61: WRITE_FILE vs WRITE_OUTSIDE is decided by path containment, not a text
 // prefix. This table runs on Windows, macOS and Linux with the same answers.
