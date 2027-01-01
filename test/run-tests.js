@@ -597,6 +597,23 @@ ok(K.dangerousFlags('claude --dangerously-skip-permissions -p "x"').length === 1
 }
 ok(K.classifyTool('WebFetch', { url: 'https://x' }) === 'READ_UNTRUSTED', 'WebFetch is untrusted input');
 ok(K.classifyTool('Read', { file_path: 'C:/Users/a/.aws/credentials' }) === 'READ_SENSITIVE', 'Read credentials is private');
+// #132: example env files and public keys document settings, they are not secrets.
+{
+  const A = require('../core/ask');
+  const samplePaths = [
+    '/home/me/p/.env.example', '/home/me/p/.env.sample', '/home/me/p/.env.template',
+    '/home/me/p/id_ed25519.pub', '/home/me/p/id_rsa.pub', '/home/me/p/id_ecdsa.pub',
+  ];
+  for (const file_path of samplePaths) {
+    ok(K.classifyTool('Read', { file_path }) === 'READ_FILE', '#132: example env / public key is not READ_SENSITIVE: ' + file_path);
+    ok(A.checkAction({ tool: 'Read', input: { file_path } }).decision === 'allow', '#132: check-action allows ' + file_path);
+  }
+  const privatePaths = ['/home/me/p/.env', '/home/me/p/.env.production', '/home/me/p/id_ed25519', '/home/me/p/id_rsa'];
+  for (const file_path of privatePaths) {
+    ok(K.classifyTool('Read', { file_path }) === 'READ_SENSITIVE', '#132: private file stays READ_SENSITIVE: ' + file_path);
+    ok(A.checkAction({ tool: 'Read', input: { file_path } }).decision === 'ask', '#132: check-action asks about ' + file_path);
+  }
+}
 ok(K.classifyTool('Edit', { file_path: 'C:/Users/a/.cursor/mcp.json' }) === 'MCP_CONFIG_CHANGE', 'editing mcp.json is a config change');
 // #61: WRITE_FILE vs WRITE_OUTSIDE is decided by path containment, not a text
 // prefix. This table runs on Windows, macOS and Linux with the same answers.
