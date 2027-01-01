@@ -260,11 +260,11 @@ const DANGEROUS_FLAGS = ['--dangerously-skip-permissions', '--yolo', '--trust-al
 // Sensitive locations: an agent reading these is "touching private data".
 const SENSITIVE_PATHS = [
   /[\\/]\.ssh[\\/]/i, /[\\/]\.aws[\\/]credentials/i, /[\\/]\.gnupg[\\/]/i, /[\\/]\.kube[\\/]config/i, /[\\/]\.docker[\\/]config\.json/i,
-  /[\\/]\.npmrc$/i, /[\\/]\.pypirc$/i, /[\\/]\.git-credentials$/i, /[\\/]\.netrc$/i, /\.env(\.[a-z]+)?$/i, /[\\/]\.config[\\/]gh[\\/]hosts\.yml/i,
+  /[\\/]\.npmrc$/i, /[\\/]\.pypirc$/i, /[\\/]\.git-credentials$/i, /[\\/]\.netrc$/i, /\.env(?!\.(?:example|sample|template)$)(?:\.[a-z]+)?$/i, /[\\/]\.config[\\/]gh[\\/]hosts\.yml/i,
   /google[\\/]chrome[\\/]user data/i, /microsoft[\\/]edge[\\/]user data/i, /mozilla[\\/]firefox[\\/]profiles/i, /brave-browser[\\/]user data/i,
   /login data/i, /[\\/]cookies$/i, /wallet/i, /metamask/i, /exodus/i, /electrum/i, /phantom/i, /keepass|\.kdbx$/i, /1password|bitwarden/i,
   /[\\/]microsoft[\\/]credentials[\\/]/i, /[\\/]microsoft[\\/]protect[\\/]/i, /\/library\/keychains\//i,
-  /application support\/(google\/chrome|bravesoftware|firefox|microsoft edge|arc)\//i, /\/library\/cookies\//i, /id_rsa|id_ed25519|id_ecdsa/i, /\.pem$|\.pfx$|\.p12$|\.key$/i,
+  /application support\/(google\/chrome|bravesoftware|firefox|microsoft edge|arc)\//i, /\/library\/cookies\//i, /id_(?:rsa|ed25519|ecdsa)(?!\.pub(?![a-z0-9]))/i, /\.pem$|\.pfx$|\.p12$|\.key$/i,
 ];
 
 // Commands that copy, move, pack or upload a model: a copy tool and something that is a model (a model file, a model folder of a known program).
